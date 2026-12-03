@@ -68,6 +68,16 @@ struct rr_server_client
     struct rr_component_player_info *player_info;
     struct rr_server_client_dev_cheats dev_cheats;
     double experience;
+    uint64_t r_coins;
+    uint8_t quest_rarity;
+    uint16_t quest_target;
+    uint16_t quest_progress;
+    uint64_t ch_mask_lo;
+    uint64_t ch_mask_hi;
+    uint64_t play_seconds;
+    uint8_t play_subticks;
+    uint64_t ch_notified_lo;
+    uint64_t ch_notified_hi;
     uint64_t pvp_points;
     float player_accel_x;
     float player_accel_y;
@@ -94,6 +104,16 @@ struct rr_server_client
     uint8_t in_use : 1;
     uint8_t pending_quick_join : 1;
     uint8_t disconnected : 1;
+    uint8_t has_checkpoint;
+    uint8_t checkpoint_difficulty;
+    float checkpoint_x;
+    float checkpoint_y;
+    uint8_t has_ygg_teleport;
+    float ygg_x;
+    float ygg_y;
+    char logged_user[32];
+    uint64_t jail_until;
+    uint8_t is_admin : 1;
 };
 
 void rr_server_client_init(struct rr_server_client *);
@@ -101,6 +121,8 @@ void rr_server_client_create_flower(struct rr_server_client *);
 
 void rr_server_client_write_message(struct rr_server_client *, uint8_t *,
                                     uint64_t);
+void rr_server_autosave_disk(struct rr_server_client *client);
+void rr_server_autoload_disk(struct rr_server_client *client);
 void rr_server_client_write_account(struct rr_server_client *);
 void rr_server_client_write_oauth2_data(struct rr_server_client *);
 void rr_server_client_craft_petal(struct rr_server_client *, struct rr_server *,

@@ -1,3 +1,5 @@
+#include <emscripten.h>
+int rr_mc_map_mode=0;
 // Copyright (C) 2024 Paul Johnson
 // Copyright (C) 2024-2025 Maxim Nesterov
 
@@ -383,8 +385,11 @@ void rr_renderer_main_loop(struct rr_game *this, float delta, float width,
     this->input_data->scroll_delta = 0;
 }
 
+
+
 int main()
 {
+
     static struct rr_game game;
     static struct rr_renderer renderer;
     static struct rr_input_data input_data;
@@ -428,3 +433,6 @@ int main()
 
     return 0;
 }
+
+EMSCRIPTEN_KEEPALIVE void rr_tg(void){rr_mc_map_mode=(rr_mc_map_mode==1)?0:1;}
+EMSCRIPTEN_KEEPALIVE void rr_tr(void){rr_mc_map_mode=(rr_mc_map_mode==2)?0:2;}

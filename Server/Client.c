@@ -1,3 +1,5 @@
+#include <sys/stat.h>
+#include <stdio.h>
 // Copyright (C) 2024 Paul Johnson
 // Copyright (C) 2024-2025 Maxim Nesterov
 
@@ -67,11 +69,11 @@ void rr_server_client_create_flower(struct rr_server_client *this)
     uint8_t checkpoint = this->checkpoint[RR_GLOBAL_BIOME];
     rr_component_physical_set_x(
         physical,
-        2 * decl->grid_size * (decl->checkpoints[checkpoint].spawn_x +
+        2 * decl->grid_size * (((RR_GLOBAL_BIOME == rr_biome_id_plains) ? 11.0f : ((RR_GLOBAL_BIOME == rr_biome_id_garden) ? 13.0f : decl->checkpoints[checkpoint].spawn_x)) +
                                rr_frand()));
     rr_component_physical_set_y(
         physical,
-        2 * decl->grid_size * (decl->checkpoints[checkpoint].spawn_y +
+        2 * decl->grid_size * (((RR_GLOBAL_BIOME == rr_biome_id_plains) ? 11.0f : ((RR_GLOBAL_BIOME == rr_biome_id_garden) ? 40.0f : decl->checkpoints[checkpoint].spawn_y)) +
                                rr_frand()));
     struct rr_binary_encoder encoder;
     rr_binary_encoder_init(&encoder, outgoing_message);
@@ -125,8 +127,96 @@ void rr_server_client_write_message(struct rr_server_client *this,
     // lws_write(this->socket_handle, data, size, LWS_WRITE_BINARY);
 }
 
+
+static void rr_sanitize_save_id(const char *raw, char *out, size_t out_sz)
+{
+    size_t j = 0;
+    if (raw) {
+        for (size_t i = 0; raw[i] && j + 1 < out_sz; i++) {
+            char c = raw[i];
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                (c >= '0' && c <= '9') || c == '-' || c == '_') {
+                out[j++] = c;
+            }
+        }
+    }
+    out[j] = 0;
+}
+
+void rr_server_autosave_disk(struct rr_server_client *client)
+{
+    if (!client) return;
+    const char *raw_id = (client->logged_user[0] != 0) ? client->logged_user : client->rivet_account.uuid;
+    char id[64];
+    rr_sanitize_save_id(raw_id, id, sizeof(id));
+    if (id[0] == 0) return;
+    mkdir("accounts", 0755);
+    char path[128];
+    snprintf(path, sizeof(path), "accounts/%s.auto", id);
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    uint32_t magic = 0x52525334;
+    fwrite(&magic, sizeof(magic), 1, f);
+    fwrite(&client->experience, sizeof(client->experience), 1, f);
+    fwrite(client->inventory, sizeof(client->inventory), 1, f);
+    fwrite(client->mob_gallery, sizeof(client->mob_gallery), 1, f);
+    fwrite(&client->has_checkpoint, 1, 1, f);
+    fwrite(&client->checkpoint_difficulty, 1, 1, f);
+    fwrite(&client->checkpoint_x, sizeof(float), 1, f);
+    fwrite(&client->checkpoint_y, sizeof(float), 1, f);
+    fwrite(&client->r_coins, sizeof(client->r_coins), 1, f);
+    fwrite(&client->quest_rarity, 1, 1, f);
+    fwrite(&client->quest_target, sizeof(client->quest_target), 1, f);
+    fwrite(&client->quest_progress, sizeof(client->quest_progress), 1, f);
+    fwrite(&client->ch_mask_lo, sizeof(client->ch_mask_lo), 1, f);
+    fwrite(&client->ch_mask_hi, sizeof(client->ch_mask_hi), 1, f);
+    fwrite(&client->play_seconds, 8, 1, f);
+    fwrite(&client->ch_notified_lo, 8, 1, f);
+    fwrite(&client->ch_notified_hi, 8, 1, f);
+    fwrite(&client->play_seconds, sizeof(client->play_seconds), 1, f);
+    fwrite(&client->afk_challenge[7], sizeof(client->afk_challenge[7]), 1, f);
+    fclose(f);
+}
+
+void rr_server_autoload_disk(struct rr_server_client *client)
+{
+    if (!client) return;
+    const char *raw_id = (client->logged_user[0] != 0) ? client->logged_user : client->rivet_account.uuid;
+    char id[64];
+    rr_sanitize_save_id(raw_id, id, sizeof(id));
+    if (id[0] == 0) return;
+    char path[128];
+    snprintf(path, sizeof(path), "accounts/%s.auto", id);
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    uint32_t magic = 0;
+    if (fread(&magic, sizeof(magic), 1, f) == 1 && (magic >= 0x52525331 && magic <= 0x52525334)) {
+        fread(&client->experience, sizeof(client->experience), 1, f);
+        fread(client->inventory, sizeof(client->inventory), 1, f);
+        fread(client->mob_gallery, sizeof(client->mob_gallery), 1, f);
+        fread(&client->has_checkpoint, 1, 1, f);
+        fread(&client->checkpoint_difficulty, 1, 1, f);
+        fread(&client->checkpoint_x, sizeof(float), 1, f);
+        fread(&client->checkpoint_y, sizeof(float), 1, f);
+        fread(&client->r_coins, sizeof(client->r_coins), 1, f);
+        fread(&client->quest_rarity, 1, 1, f);
+        fread(&client->quest_target, sizeof(client->quest_target), 1, f);
+        fread(&client->quest_progress, sizeof(client->quest_progress), 1, f);
+        if (magic >= 0x52525335) {
+            fread(&client->ch_mask_lo, sizeof(client->ch_mask_lo), 1, f);
+            fread(&client->ch_mask_hi, sizeof(client->ch_mask_hi), 1, f);
+        }
+        if (magic >= 0x52525334) {
+            fread(&client->play_seconds, sizeof(client->play_seconds), 1, f);
+        }
+        if (magic == 0x52525332) fread(&client->afk_challenge[7], sizeof(client->afk_challenge[7]), 1, f);
+    }
+    fclose(f);
+}
+
 void rr_server_client_write_account(struct rr_server_client *client)
 {
+    rr_server_autosave_disk(client);
     struct proto_bug encoder;
     proto_bug_init(&encoder, outgoing_message);
     proto_bug_write_uint8(&encoder, rr_clientbound_account_result, "header");

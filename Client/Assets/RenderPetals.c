@@ -671,6 +671,192 @@ void rr_renderer_draw_petal(struct rr_renderer *renderer, uint8_t id,
             rr_renderer_fill(renderer);
             rr_renderer_stroke(renderer);
             break;
+
+       case rr_petal_id_rose:
+        rr_renderer_set_fill(renderer, 0xffff5577);
+        rr_renderer_set_stroke(renderer, 0xffcc3355);
+        rr_renderer_set_line_width(renderer, 3);
+        rr_renderer_begin_path(renderer);
+        rr_renderer_arc(renderer, 0, 0, 12);
+        rr_renderer_fill(renderer);
+        rr_renderer_stroke(renderer);
+        rr_renderer_set_stroke(renderer, 0xffff99aa);
+        rr_renderer_set_line_width(renderer, 2);
+        rr_renderer_begin_path(renderer);
+        rr_renderer_arc(renderer, 0, 0, 6);
+        rr_renderer_stroke(renderer);
+        break;
+
+    case rr_petal_id_grass:
+        rr_renderer_set_fill(renderer, 0xff49b83d);
+        rr_renderer_set_stroke(renderer, 0xff2c7a24);
+        rr_renderer_set_line_width(renderer, 3.5f);
+        rr_renderer_begin_path(renderer);
+        rr_renderer_move_to(renderer, -14, 10);
+        rr_renderer_line_to(renderer, 0, -16);
+        rr_renderer_line_to(renderer, 14, 10);
+        rr_renderer_line_to(renderer, 0, 4);
+        rr_renderer_line_to(renderer, -14, 10);
+        rr_renderer_fill(renderer);
+        rr_renderer_stroke(renderer);
+        break;
+
+    case rr_petal_id_rice:
+        rr_renderer_set_fill(renderer, 0xfff7f5eb);
+        rr_renderer_set_stroke(renderer, 0xffcfcbc0);
+        rr_renderer_set_line_width(renderer, 5.0f);
+        rr_renderer_begin_path(renderer);
+        rr_renderer_move_to(renderer, -8, -6);
+        rr_renderer_line_to(renderer, 0, -2);
+        rr_renderer_line_to(renderer, 8, 6);
+        rr_renderer_line_to(renderer, 3, 10);
+        rr_renderer_line_to(renderer, -4, 3);
+        rr_renderer_line_to(renderer, -11, -1);
+        rr_renderer_line_to(renderer, -8, -6);
+        rr_renderer_fill(renderer);
+        rr_renderer_stroke(renderer);
+        break;
+
+    case rr_petal_id_clover:
+        rr_renderer_set_fill(renderer, 0xff38c948);
+        rr_renderer_set_stroke(renderer, 0xff1e8229);
+        rr_renderer_set_line_width(renderer, 3.0f);
+        rr_renderer_begin_path(renderer);
+        rr_renderer_arc(renderer, -7, -7, 7.5f);
+        rr_renderer_arc(renderer, 7, -7, 7.5f);
+        rr_renderer_arc(renderer, -7, 7, 7.5f);
+        rr_renderer_arc(renderer, 7, 7, 7.5f);
+        rr_renderer_fill(renderer);
+        rr_renderer_stroke(renderer);
+        break;
+
+    case rr_petal_id_light:
+        rr_renderer_set_fill(renderer, 0xfffff8c9);
+        rr_renderer_set_stroke(renderer, 0xffd9ca77);
+        rr_renderer_set_line_width(renderer, 3.0f);
+        rr_renderer_begin_path(renderer);
+        rr_renderer_arc(renderer, 0, 0, 9.5f);
+        rr_renderer_fill(renderer);
+        rr_renderer_stroke(renderer);
+        break;
+
+    case rr_petal_id_yucca:
+        rr_renderer_set_fill(renderer, 0xff4ea832); rr_renderer_set_stroke(renderer, 0xff2d6b1a); rr_renderer_set_line_width(renderer, 2.5f);
+        rr_renderer_begin_path(renderer); rr_renderer_move_to(renderer, -12, -4); rr_renderer_line_to(renderer, 0, 12); rr_renderer_line_to(renderer, 12, -4); rr_renderer_line_to(renderer, 4, 2); rr_renderer_line_to(renderer, 0, -14); rr_renderer_line_to(renderer, -4, 2); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+    case rr_petal_id_triangle:
+        rr_renderer_set_fill(renderer, 0xffff922b); rr_renderer_set_stroke(renderer, 0xffb85800); rr_renderer_set_line_width(renderer, 3.0f);
+        rr_renderer_begin_path(renderer); rr_renderer_move_to(renderer, 0, -13); rr_renderer_line_to(renderer, 12, 10); rr_renderer_line_to(renderer, -12, 10); rr_renderer_line_to(renderer, 0, -13); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+    case rr_petal_id_corn:
+        rr_renderer_set_fill(renderer, 0xffffd43b); rr_renderer_set_stroke(renderer, 0xffc99a00); rr_renderer_set_line_width(renderer, 2.5f);
+        rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, -2, 8.5f); rr_renderer_fill(renderer); rr_renderer_stroke(renderer);
+        rr_renderer_set_fill(renderer, 0xff51cf66); rr_renderer_begin_path(renderer); rr_renderer_move_to(renderer, -9, 2); rr_renderer_line_to(renderer, 0, 13); rr_renderer_line_to(renderer, 9, 2); rr_renderer_fill(renderer); break;
+    case rr_petal_id_yggdrasil:
+        rr_renderer_set_fill(renderer, 0xff20c997); rr_renderer_set_stroke(renderer, 0xff099268); rr_renderer_set_line_width(renderer, 2.5f);
+        rr_renderer_begin_path(renderer); rr_renderer_move_to(renderer, 0, -14); rr_renderer_line_to(renderer, 10, 0); rr_renderer_line_to(renderer, 0, 14); rr_renderer_line_to(renderer, -10, 0); rr_renderer_line_to(renderer, 0, -14); rr_renderer_fill(renderer); rr_renderer_stroke(renderer);
+        rr_renderer_set_stroke(renderer, 0xffffec99); rr_renderer_begin_path(renderer); rr_renderer_move_to(renderer, 0, 11); rr_renderer_line_to(renderer, 0, -9); rr_renderer_stroke(renderer); break;
+    case rr_petal_id_claw: rr_renderer_set_fill(renderer,0xffe9ecef);rr_renderer_set_stroke(renderer,0xff495057);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-14);rr_renderer_line_to(renderer,9,11);rr_renderer_line_to(renderer,0,6);rr_renderer_line_to(renderer,-9,11);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_fang: rr_renderer_set_fill(renderer,0xfff8f9fa);rr_renderer_set_stroke(renderer,0xff868e96);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-14);rr_renderer_line_to(renderer,9,11);rr_renderer_line_to(renderer,0,6);rr_renderer_line_to(renderer,-9,11);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_tooth: rr_renderer_set_fill(renderer,0xfffff3bf);rr_renderer_set_stroke(renderer,0xffadb5bd);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-14);rr_renderer_line_to(renderer,9,11);rr_renderer_line_to(renderer,0,6);rr_renderer_line_to(renderer,-9,11);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_horn: rr_renderer_set_fill(renderer,0xffd8c3a5);rr_renderer_set_stroke(renderer,0xff6c584c);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-14);rr_renderer_line_to(renderer,9,11);rr_renderer_line_to(renderer,0,6);rr_renderer_line_to(renderer,-9,11);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_thagomizer: rr_renderer_set_fill(renderer,0xffadb5bd);rr_renderer_set_stroke(renderer,0xff343a40);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-14);rr_renderer_line_to(renderer,9,11);rr_renderer_line_to(renderer,0,6);rr_renderer_line_to(renderer,-9,11);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_scythe: rr_renderer_set_fill(renderer,0xfff1f3f5);rr_renderer_set_stroke(renderer,0xff212529);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-14);rr_renderer_line_to(renderer,9,11);rr_renderer_line_to(renderer,0,6);rr_renderer_line_to(renderer,-9,11);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_magma: rr_renderer_set_fill(renderer,0xffff5400);rr_renderer_set_stroke(renderer,0xff9e0000);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_arc(renderer,0,0,11.0f);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_obsidian: rr_renderer_set_fill(renderer,0xff3c096c);rr_renderer_set_stroke(renderer,0xff10002b);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-13);rr_renderer_line_to(renderer,11,0);rr_renderer_line_to(renderer,0,13);rr_renderer_line_to(renderer,-11,0);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_plate: rr_renderer_set_fill(renderer,0xff52b788);rr_renderer_set_stroke(renderer,0xff1b4332);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-13);rr_renderer_line_to(renderer,11,0);rr_renderer_line_to(renderer,0,13);rr_renderer_line_to(renderer,-11,0);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_scale: rr_renderer_set_fill(renderer,0xff2d6a4f);rr_renderer_set_stroke(renderer,0xff081c15);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-13);rr_renderer_line_to(renderer,11,0);rr_renderer_line_to(renderer,0,13);rr_renderer_line_to(renderer,-11,0);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_amber: rr_renderer_set_fill(renderer,0xffffb703);rr_renderer_set_stroke(renderer,0xffbb3e03);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_arc(renderer,0,0,11.0f);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_branch: rr_renderer_set_fill(renderer,0xff8d5b4c);rr_renderer_set_stroke(renderer,0xff4a2c2a);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-13);rr_renderer_line_to(renderer,11,0);rr_renderer_line_to(renderer,0,13);rr_renderer_line_to(renderer,-11,0);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_pearl: rr_renderer_set_fill(renderer,0xffcaf0f8);rr_renderer_set_stroke(renderer,0xff0096c7);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_arc(renderer,0,0,11.0f);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_tail: rr_renderer_set_fill(renderer,0xff74c69d);rr_renderer_set_stroke(renderer,0xff2d6a4f);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-14);rr_renderer_line_to(renderer,9,11);rr_renderer_line_to(renderer,0,6);rr_renderer_line_to(renderer,-9,11);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_frill: rr_renderer_set_fill(renderer,0xfff77f00);rr_renderer_set_stroke(renderer,0xff9b2226);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-13);rr_renderer_line_to(renderer,11,0);rr_renderer_line_to(renderer,0,13);rr_renderer_line_to(renderer,-11,0);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_venom: rr_renderer_set_fill(renderer,0xff80ed99);rr_renderer_set_stroke(renderer,0xff22577a);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_arc(renderer,0,0,11.0f);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_sail: rr_renderer_set_fill(renderer,0xffe63946);rr_renderer_set_stroke(renderer,0xff6a040f);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-13);rr_renderer_line_to(renderer,11,0);rr_renderer_line_to(renderer,0,13);rr_renderer_line_to(renderer,-11,0);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_ash: rr_renderer_set_fill(renderer,0xff6c757d);rr_renderer_set_stroke(renderer,0xff212529);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_arc(renderer,0,0,11.0f);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_crown: rr_renderer_set_fill(renderer,0xffffd60a);rr_renderer_set_stroke(renderer,0xffb5651d);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-13);rr_renderer_line_to(renderer,11,0);rr_renderer_line_to(renderer,0,13);rr_renderer_line_to(renderer,-11,0);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_grasshopper_egg:
+            rr_renderer_set_stroke(renderer, 0xff2b7a2e); rr_renderer_set_fill(renderer, 0xff81c784); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer);
+            rr_renderer_set_fill(renderer, 0xff2e7d32); rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, -4, -3, 3); rr_renderer_arc(renderer, 4, 4, 2.5f); rr_renderer_fill(renderer); break;
+        case rr_petal_id_bumblebee_egg:
+            rr_renderer_set_stroke(renderer, 0xff3b2f00); rr_renderer_set_fill(renderer, 0xffffe066); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer);
+            rr_renderer_set_fill(renderer, 0xff222222); rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, -3, 0, 3.5f); rr_renderer_arc(renderer, 4, -2, 2.5f); rr_renderer_fill(renderer); break;
+        case rr_petal_id_dragonfly_egg:
+            rr_renderer_set_stroke(renderer, 0xff17686b); rr_renderer_set_fill(renderer, 0xff80deea); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer);
+            rr_renderer_set_fill(renderer, 0xff00838f); rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 3, -3, 3); rr_renderer_fill(renderer); break;
+        case rr_petal_id_mantis_egg:
+            rr_renderer_set_stroke(renderer, 0xff2f7a18); rr_renderer_set_fill(renderer, 0xffb2ff59); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer);
+            rr_renderer_set_fill(renderer, 0xff33691e); rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, -3, 3, 3.5f); rr_renderer_fill(renderer); break;
+        case rr_petal_id_wolf_spider_egg:
+            rr_renderer_set_stroke(renderer, 0xff4a3b2c); rr_renderer_set_fill(renderer, 0xffbcaaa4); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer);
+            rr_renderer_set_fill(renderer, 0xff3e2723); rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 3, 2, 3.5f); rr_renderer_fill(renderer); break;
+        case rr_petal_id_royal_egg:
+            rr_renderer_set_stroke(renderer, 0xff8f4e00); rr_renderer_set_fill(renderer, 0xffffca28); rr_renderer_set_line_width(renderer, 3.5f);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 13); rr_renderer_fill(renderer); rr_renderer_stroke(renderer);
+            rr_renderer_set_fill(renderer, 0xffd84315); rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 4.5f); rr_renderer_fill(renderer); break;
+        case rr_petal_id_triple_stinger:
+            rr_renderer_set_stroke(renderer, 0xff111111); rr_renderer_set_fill(renderer, 0xffffd600); rr_renderer_set_line_width(renderer, 2.5f);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, -5, -4, 5); rr_renderer_arc(renderer, 5, -4, 5); rr_renderer_arc(renderer, 0, 5, 5); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_proboscis:
+            rr_renderer_set_stroke(renderer, 0xff4a0000); rr_renderer_set_fill(renderer, 0xffe53935); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 9); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_lantern:
+            rr_renderer_set_stroke(renderer, 0xff33691e); rr_renderer_set_fill(renderer, 0xffb2ff59); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 11); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_snail_shell:
+            rr_renderer_set_stroke(renderer, 0xff4e342e); rr_renderer_set_fill(renderer, 0xffa1887f); rr_renderer_set_line_width(renderer, 3.5f);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 13); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_rolled_shell:
+            rr_renderer_set_stroke(renderer, 0xff263238); rr_renderer_set_fill(renderer, 0xff78909c); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 11); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_antler:
+            rr_renderer_set_stroke(renderer, 0xff260e04); rr_renderer_set_fill(renderer, 0xff6d4c41); rr_renderer_set_line_width(renderer, 3.5f);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_rhino_horn:
+            rr_renderer_set_stroke(renderer, 0xff101820); rr_renderer_set_fill(renderer, 0xff546e7a); rr_renderer_set_line_width(renderer, 3.5f);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_pollen_cloud:
+            rr_renderer_set_stroke(renderer, 0xfffbc02d); rr_renderer_set_fill(renderer, 0xfffff59d); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 11); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_dandelion_seed:
+            rr_renderer_set_stroke(renderer, 0xffb0bec5); rr_renderer_set_fill(renderer, 0xffffffff); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 10); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_cocoon:
+            rr_renderer_set_stroke(renderer, 0xff558b2f); rr_renderer_set_fill(renderer, 0xffc5e1a5); rr_renderer_set_line_width(renderer, 3.5f);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_fertile_soil:
+            rr_renderer_set_stroke(renderer, 0xff3e2723); rr_renderer_set_fill(renderer, 0xff6d4c41); rr_renderer_set_line_width(renderer, 3.5f);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_sonic_wing:
+            rr_renderer_set_stroke(renderer, 0xff00838f); rr_renderer_set_fill(renderer, 0xff80deea); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 11); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_honeydew:
+            rr_renderer_set_stroke(renderer, 0xfff57f17); rr_renderer_set_fill(renderer, 0xffffe082); rr_renderer_set_line_width(renderer, 3);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 10); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_meadow_segment:
+            rr_renderer_set_stroke(renderer, 0xffbf360c); rr_renderer_set_fill(renderer, 0xffff8a65); rr_renderer_set_line_width(renderer, 3.5f);
+            rr_renderer_begin_path(renderer); rr_renderer_arc(renderer, 0, 0, 12); rr_renderer_fill(renderer); rr_renderer_stroke(renderer); break;
+        case rr_petal_id_relic: rr_renderer_set_fill(renderer,0xff9d4edd);rr_renderer_set_stroke(renderer,0xff3c096c);rr_renderer_set_line_width(renderer,2.5f);rr_renderer_begin_path(renderer);rr_renderer_move_to(renderer,0,-13);rr_renderer_line_to(renderer,11,0);rr_renderer_line_to(renderer,0,13);rr_renderer_line_to(renderer,-11,0);rr_renderer_fill(renderer);rr_renderer_stroke(renderer);break;
+    case rr_petal_id_rock:
+        rr_renderer_set_fill(renderer, 0xff7a7a7a);
+        rr_renderer_set_stroke(renderer, 0xff4a4a4a);
+        rr_renderer_set_line_join(renderer, 1);
+        rr_renderer_set_line_width(renderer, 3);
+        rr_renderer_begin_path(renderer);
+        rr_renderer_move_to(renderer, 13, 0);
+        rr_renderer_line_to(renderer, 6, 11);
+        rr_renderer_line_to(renderer, -8, 10);
+        rr_renderer_line_to(renderer, -12, -3);
+        rr_renderer_line_to(renderer, -2, -12);
+        rr_renderer_line_to(renderer, 10, -8);
+        rr_renderer_line_to(renderer, 13, 0);
+        rr_renderer_fill(renderer);
+        rr_renderer_stroke(renderer);
+        break;
+
         case rr_petal_id_bone:
             rr_renderer_scale(renderer, 0.1);
             rr_renderer_set_fill(renderer, 0xffa19a84);

@@ -72,7 +72,8 @@ set(SRCS
 )
 
 set(CMAKE_C_COMPILER "clang")
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DRR_SERVER=1")
+add_compile_definitions(RR_SERVER=1)
+add_compile_options(-Wno-excess-initializers)
 
 # release by default
 if(DEBUG_BUILD)
@@ -117,4 +118,20 @@ target_link_libraries(rrolf-server pthread websockets m)
 if (NUSE_CURL)
 else()
     target_link_libraries(rrolf-server curl)
+endif()
+
+if(ESCAPE)
+    add_compile_definitions(ESCAPE)
+endif()
+
+if(NETHER)
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DNETHER")
+endif()
+
+if(MINECRAFT)
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DMINECRAFT")
+endif()
+
+if(PLAINS)
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DPLAINS")
 endif()

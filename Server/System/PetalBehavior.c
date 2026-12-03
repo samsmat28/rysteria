@@ -1,3 +1,5 @@
+#include <string.h>
+#include "../Server.h"
 // Copyright (C) 2024 Paul Johnson
 // Copyright (C) 2024-2025 Maxim Nesterov
 
@@ -240,6 +242,35 @@ static void system_flower_petal_movement_logic(
         rr_simulation_get_relations(simulation, id);
     struct rr_component_physical *flower_physical =
         rr_simulation_get_physical(simulation, player_info->flower_id);
+    if (player_info->client)
+    {
+        struct rr_component_arena *farena =
+            rr_simulation_get_arena(simulation, flower_physical->arena);
+        if (farena && farena->maze)
+        {
+            uint32_t dim = farena->maze->maze_dim;
+            uint32_t gx = (uint32_t)(flower_physical->x / farena->maze->grid_size);
+            uint32_t gy = (uint32_t)(flower_physical->y / farena->maze->grid_size);
+            if (gx < dim && gy < dim)
+            {
+                struct rr_maze_grid *g = &farena->maze->maze[gy * dim + gx];
+                if (g->difficulty > player_info->client->checkpoint_difficulty)
+                {
+                    player_info->client->has_checkpoint = 1;
+                    player_info->client->checkpoint_difficulty = g->difficulty;
+                    player_info->client->checkpoint_x = flower_physical->x;
+                    player_info->client->checkpoint_y = flower_physical->y;
+                if (simulation->animation_length < 256) {
+                    struct rr_simulation_animation *anim = &simulation->animations[simulation->animation_length++];
+                    memset(anim, 0, sizeof(*anim));
+                    anim->type = rr_animation_type_chat;
+                    strcpy(anim->name, "[Checkpoint]");
+                    strcpy(anim->message, "New zone progress saved!");
+                }
+                }
+            }
+        }
+    }
     struct rr_vector position_vector = {physical->x, physical->y};
     struct rr_vector flower_vector = {flower_physical->x, flower_physical->y};
     float curr_angle = player_info->global_rotation +
@@ -302,11 +333,13 @@ static void system_flower_petal_movement_logic(
             break;
         }
         case rr_petal_id_azalea:
+        case rr_petal_id_rose:
         {
-            struct rr_component_health *flower_health =
+           struct rr_component_health *flower_health =
                 rr_simulation_get_health(simulation, player_info->flower_id);
-            float heal = 9 * RR_PETAL_RARITY_SCALE[petal->rarity].heal /
-                             petal_data->count[petal->rarity];
+            float mult = (petal->id == rr_petal_id_rose) ? 15.0f : 9.0f;
+            float heal = mult * RR_PETAL_RARITY_SCALE[petal->rarity].heal /
+                petal_data->count[petal->rarity];
             if (flower_health->health < flower_health->max_health)
             {
                 struct rr_vector delta = {
@@ -644,6 +677,18 @@ static void petal_modifiers(struct rr_simulation *simulation,
         struct rr_component_player_info_petal_slot *slot =
             &player_info->slots[outer];
         struct rr_petal_data const *data = &RR_PETAL_DATA[slot->id];
+        if (data->id == rr_petal_id_tail)
+            physical->acceleration_scale *= 1.15f;
+        if (data->id == rr_petal_id_sail)
+            to_rotate += 0.035f;
+        if (data->id == rr_petal_id_plate || data->id == rr_petal_id_scale)
+            health->damage_reduction_ratio += 0.08f;
+        if (data->id == rr_petal_id_crown || data->id == rr_petal_id_relic)
+        {
+            player_info->modifiers.reload_speed *= 1.18f;
+            player_info->modifiers.drop_pickup_radius += 40.0f;
+            physical->acceleration_scale *= 1.10f;
+        }
         if (data->id == rr_petal_id_leaf)
         {
             float heal = 0.075 * RR_PETAL_RARITY_SCALE[slot->rarity].heal;
@@ -661,7 +706,7 @@ static void petal_modifiers(struct rr_simulation *simulation,
         else if (data->id == rr_petal_id_feather)
         {
             physical->acceleration_scale +=
-                (0.05 + 0.025 * slot->rarity) * feather_diminish_factor;
+                30.0 * (0.05 + 0.025 * slot->rarity) * feather_diminish_factor;
             feather_diminish_factor *= 0.5;
         }
         else if (data->id == rr_petal_id_crest)
@@ -723,11 +768,14 @@ system_egg_hatching_logic(struct rr_simulation *simulation,
         return;
     rr_simulation_request_entity_deletion(simulation, p_petal->entity_hash);
     uint8_t m_id, m_rar;
-    if (petal->id == rr_petal_id_egg)
-    {
-        m_id = rr_mob_id_trex;
-        m_rar = petal->rarity >= 1 ? petal->rarity - 1 : 0;
-    }
+    if (petal->id == rr_petal_id_egg) { m_id = rr_mob_id_soldier_ant; m_rar = petal->rarity >= 1 ? petal->rarity - 1 : 0; }
+    else if (petal->id == rr_petal_id_grasshopper_egg) { m_id = rr_mob_id_grasshopper; m_rar = petal->rarity >= 1 ? petal->rarity - 1 : 0; }
+    else if (petal->id == rr_petal_id_bumblebee_egg) { m_id = rr_mob_id_bumblebee; m_rar = petal->rarity >= 1 ? petal->rarity - 1 : 0; }
+    else if (petal->id == rr_petal_id_dragonfly_egg) { m_id = rr_mob_id_dragonfly; m_rar = petal->rarity >= 1 ? petal->rarity - 1 : 0; }
+    else if (petal->id == rr_petal_id_mantis_egg) { m_id = rr_mob_id_mantis; m_rar = petal->rarity >= 1 ? petal->rarity - 1 : 0; }
+    else if (petal->id == rr_petal_id_wolf_spider_egg) { m_id = rr_mob_id_wolf_spider; m_rar = petal->rarity >= 1 ? petal->rarity - 1 : 0; }
+    else if (petal->id == rr_petal_id_royal_egg) { m_id = rr_mob_id_queen_hornet; m_rar = petal->rarity >= 1 ? petal->rarity - 1 : 0; }
+
     else if (petal->id == rr_petal_id_meteor)
     {
         m_id = rr_mob_id_meteor;
@@ -859,6 +907,34 @@ static void rr_system_petal_reload_foreach_function(EntityIdx id,
     struct rr_component_physical *flower_physical =
         rr_simulation_get_physical(simulation, player_info->flower_id);
     petal_modifiers(simulation, player_info);
+    if (player_info->client) {
+        struct rr_component_arena *fa = rr_simulation_get_arena(simulation, flower_physical->arena);
+        if (fa && fa->maze) {
+            uint32_t dim = fa->maze->maze_dim, gx = (uint32_t)(flower_physical->x / fa->maze->grid_size), gy = (uint32_t)(flower_physical->y / fa->maze->grid_size);
+            if (gx < dim && gy < dim && fa->maze->maze[gy * dim + gx].difficulty > player_info->client->checkpoint_difficulty) {
+                player_info->client->has_checkpoint = 1;
+                player_info->client->checkpoint_difficulty = fa->maze->maze[gy * dim + gx].difficulty;
+                player_info->client->checkpoint_x = flower_physical->x;
+                player_info->client->checkpoint_y = flower_physical->y;
+            }
+        }
+        if (player_info->client->in_squad) {
+            for (uint64_t s = 0; s < player_info->slot_count; ++s) {
+                if (player_info->slots[s].id == rr_petal_id_yggdrasil) {
+                    struct rr_squad *sq = &player_info->client->server->squads[player_info->client->squad];
+                    for (uint32_t i = 0; i < RR_SQUAD_MEMBER_COUNT; ++i) {
+                        struct rr_server_client *mc = sq->members[i].client;
+                        if (mc && mc != player_info->client) {
+                            mc->has_ygg_teleport = 1;
+                            mc->ygg_x = flower_physical->x;
+                            mc->ygg_y = flower_physical->y;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
     uint32_t rotation_pos = 0;
     uint8_t has_bubble = 0;
     for (uint64_t outer = 0; outer < player_info->slot_count; ++outer)
@@ -936,7 +1012,7 @@ static void rr_system_petal_reload_foreach_function(EntityIdx id,
                                                           p_petal->entity_hash);
                     continue;
                 }
-                if (data->id == rr_petal_id_egg)
+                if ((data->id == rr_petal_id_egg || (data->id >= rr_petal_id_grasshopper_egg && data->id <= rr_petal_id_royal_egg)))
                 {
                     system_nest_egg_choosing_logic(simulation, player_info,
                                                    p_petal->entity_hash);

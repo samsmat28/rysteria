@@ -166,7 +166,10 @@ void rr_simulation_init(struct rr_simulation *this)
     struct rr_component_arena *arena = rr_simulation_add_arena(this, id);
     arena->biome = RR_GLOBAL_BIOME;
     rr_component_arena_spatial_hash_init(arena, this);
-    set_respawn_zone(arena, SPAWN_ZONE_X, SPAWN_ZONE_Y);
+    if (RR_GLOBAL_BIOME == rr_biome_id_pvp)
+        set_respawn_zone(arena, 25, 22);
+    else
+        set_respawn_zone(arena, SPAWN_ZONE_X, SPAWN_ZONE_Y);
     set_spawn_zones();
 }
 
@@ -344,7 +347,7 @@ static float get_max_points(struct rr_simulation *this,
                             struct rr_maze_grid *grid)
 {
 #ifndef PVP
-    float coeff = 2;
+    float coeff = 8;
 #else
     float coeff = 0.2;
 #endif
@@ -370,15 +373,17 @@ static int tick_grid(struct rr_simulation *this, struct rr_maze_grid *grid,
                                           grid->overload_factor);
     }
     float player_modifier = 1 + grid->player_count * 4.0 / 3;
-    float difficulty_modifier = 150 + 3 * grid->difficulty;
+    float difficulty_modifier = (150 + 3 * grid->difficulty) / 3.5f;
     float overload_modifier =
         powf(1.2, grid->local_difficulty + grid->overload_factor);
-    float max_points = get_max_points(this, grid);
+    float max_points = get_max_points(this, grid) * 0.75f;
     if (grid->grid_points >= max_points)
         return 0;
     float base_modifier = (max_points) / (max_points - grid->grid_points);
     float spawn_at = base_modifier * difficulty_modifier * overload_modifier /
                      (player_modifier);
+    spawn_at *= (RR_GLOBAL_BIOME == rr_biome_id_minecraft) ? 1.8f : 2.2f;
+    spawn_at /= 3.0f;
     if (grid->player_count == 0)
     {
         grid->overload_factor =
@@ -474,6 +479,45 @@ void rr_simulation_tick(struct rr_simulation *this)
     RR_TIME_BLOCK("health", { rr_system_health_tick(this); });
     RR_TIME_BLOCK("camera", { rr_system_camera_tick(this); });
     RR_TIME_BLOCK("checkpoints", { rr_system_checkpoints_tick(this); });
+    if (RR_GLOBAL_BIOME == rr_biome_id_minecraft) {
+        static uint8_t spawned_hub[RR_MAX_ENTITY_COUNT] = {0};
+        float gs = 2048.0f;
+        for (EntityIdx i = 1; RR_MAX_ENTITY_COUNT > i; ++i) {
+            if (!rr_simulation_has_physical(this, i) || !rr_simulation_has_flower(this, i)) {
+                spawned_hub[i] = 0;
+                continue;
+            }
+            struct rr_component_physical *phys = rr_simulation_get_physical(this, i);
+            if (phys->arena != 1) continue;
+            if (!spawned_hub[i]) {
+                phys->x = 80.0f * gs;
+                phys->y = 80.0f * gs;
+                spawned_hub[i] = 1;
+            }
+            phys->velocity.x *= 1.15f;
+            phys->velocity.y *= 1.15f;
+        }
+    }
+    if (RR_GLOBAL_BIOME == rr_biome_id_minecraft) {
+        float gs = 2048.0f;
+        float p1x = 5.5f * gs, p1y = 1.4f * gs;
+        float p2x = 7.5f * gs, p2y = 1.4f * gs;
+        for (EntityIdx i = 1; i < RR_MAX_ENTITY_COUNT; ++i) {
+            if (!rr_simulation_has_flower(this, i) || !rr_simulation_has_physical(this, i)) continue;
+            struct rr_component_physical *phys = rr_simulation_get_physical(this, i);
+            if (phys->arena != 1) continue;
+            float dx1 = phys->x - p1x, dy1 = phys->y - p1y;
+            if (dx1 * dx1 + dy1 * dy1 < 220.0f * 220.0f) {
+                phys->x = 25.5f * gs;
+                phys->y = 25.5f * gs;
+            }
+            float dx2 = phys->x - p2x, dy2 = phys->y - p2y;
+            if (dx2 * dx2 + dy2 * dy2 < 220.0f * 220.0f) {
+                phys->x = 45.5f * gs;
+                phys->y = 25.5f * gs;
+            }
+        }
+    }
     RR_TIME_BLOCK("spawn_tick", { tick_maze(this); });
     memcpy(this->deleted_last_tick, this->pending_deletions,
            sizeof this->pending_deletions);

@@ -1,3 +1,5 @@
+extern void rr_trigger_save_toast();
+struct rr_game; extern void rr_render_save_toast(struct rr_game *g);
 // Copyright (C) 2024 Paul Johnson
 // Copyright (C) 2024-2025 Maxim Nesterov
 
@@ -16,6 +18,7 @@
 
 #include <Client/Game.h>
 
+extern uint8_t rr_auto_enter_portal;
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
@@ -52,6 +55,11 @@
 #include <Shared/cJSON.h>
 #include <Shared/pb.h>
 #include <Shared/MagicNumber.h>
+#include <stdint.h>
+uint64_t rr_ui_r_coins = 0, rr_ui_ch_lo = 0, rr_ui_ch_hi = 0, rr_ui_play_sec = 0;
+uint8_t rr_ui_q_rar = 0;
+uint16_t rr_ui_q_tgt = 0, rr_ui_q_prg = 0;
+
 
 static void rr_game_validate_loadout(struct rr_game *this)
 {
@@ -412,6 +420,7 @@ void rr_game_init(struct rr_game *this)
                 rr_ui_h_container_init(rr_ui_container_init(), 10, 10,
                     rr_ui_settings_toggle_button_init(),
                     rr_ui_account_toggle_button_init(),
+                    rr_ui_changelog_toggle_button_init(),
                     rr_ui_dev_panel_toggle_button_init(),
                     rr_ui_fullscreen_toggle_button_init(),
                     rr_ui_link_toggle(rr_ui_close_button_init(30, abandon_game_on_event), simulation_ready),
@@ -492,13 +501,13 @@ void rr_game_init(struct rr_game *this)
                             rr_ui_flex_container_init(
                                 rr_ui_h_container_init(rr_ui_container_init(), 0, 10,
                                     rr_ui_biome_button_init("Hell Creek", 0xff990000, rr_biome_id_hell_creek),
-                                    rr_ui_biome_button_init("PvP", 0xff3a6ee0, rr_biome_id_pvp),
+                        rr_ui_biome_button_init("Minecraft", 0xff1b6ca8, rr_biome_id_minecraft),
                                     NULL
                                 ),
                                 rr_ui_h_container_init(rr_ui_container_init(), 0, 10,
                                     rr_ui_create_squad_button_init(),
                                     rr_ui_squad_button_init(),
-                                    NULL
+                                            NULL
                                 ),
                                 20
                             ),
@@ -641,6 +650,8 @@ void rr_game_init(struct rr_game *this)
                             rr_ui_inventory_toggle_button_init(),
                             rr_ui_mob_gallery_toggle_button_init(),
                             rr_ui_crafting_toggle_button_init(),
+                            rr_ui_shop_toggle_button_init(),
+                            rr_ui_quests_toggle_button_init(),
                             NULL
                         ),
                     -1, 1),
@@ -660,6 +671,8 @@ void rr_game_init(struct rr_game *this)
     rr_ui_container_add_element(this->window, rr_ui_container_add_element(rr_ui_inventory_container_init(), close_menu_button_init(25))->container);
     rr_ui_container_add_element(this->window, rr_ui_container_add_element(rr_ui_mob_container_init(), close_menu_button_init(25))->container);
     rr_ui_container_add_element(this->window, rr_ui_container_add_element(rr_ui_crafting_container_init(this), close_menu_button_init(25))->container);
+    rr_ui_container_add_element(this->window, rr_ui_container_add_element(rr_ui_shop_container_init(this), close_menu_button_init(25))->container);
+    rr_ui_container_add_element(this->window, rr_ui_container_add_element(rr_ui_quests_container_init(this), close_menu_button_init(25))->container);
     rr_ui_container_add_element(this->window, rr_ui_container_add_element(rr_ui_settings_container_init(this), close_menu_button_init(25))->container);
     rr_ui_container_add_element(this->window, rr_ui_container_add_element(rr_ui_account_container_init(this), close_menu_button_init(25))->container);
     rr_ui_container_add_element(this->window, rr_ui_container_add_element(rr_ui_dev_panel_container_init(this), close_menu_button_init(25))->container);
@@ -815,7 +828,7 @@ void rr_game_init(struct rr_game *this)
 
     rr_assets_init(this);
     rr_game_cache_load(this);
-    if (this->selected_biome >= rr_biome_id_garden ||
+    if (this->selected_biome >= rr_biome_id_max ||
         RR_BIOME_SERVERS[this->selected_biome].port == 0)
         this->selected_biome = 0;
     rr_dom_set_text("_0x4346", this->cache.nickname);
@@ -901,6 +914,15 @@ void rr_game_websocket_on_event_function(enum rr_websocket_event_type type,
         uint8_t h = proto_bug_read_uint8(&encoder, "header");
         switch (h)
         {
+        case 250:
+        {
+            rr_ui_r_coins = proto_bug_read_uint64(&encoder, "rcoins");
+            rr_ui_q_rar = proto_bug_read_uint8(&encoder, "q_rar");
+            rr_ui_q_tgt = proto_bug_read_uint16(&encoder, "q_tgt");
+            rr_ui_q_prg = proto_bug_read_uint16(&encoder, "q_prg");
+            rr_ui_play_sec = proto_bug_read_uint64(&encoder, "play_sec");
+            break;
+        }
         case rr_clientbound_update:
         {
             this->socket_error = 0;
@@ -1666,6 +1688,176 @@ void rr_game_tick(struct rr_game *this, float delta)
         double topY = 0 - this->renderer->height / (2 * scale);
         double bottomY = 0 + this->renderer->height / (2 * scale);
 
+if (this->selected_biome == rr_biome_id_minecraft) {
+        float H = (float)(bottomY - topY);
+        float W = (float)(rightX - leftX);
+        static float anim_t = 0.0f; anim_t += 0.03f; float t = anim_t;
+
+        // Градиентное небо Minecraft
+        rr_renderer_set_fill(this->renderer, 0xff70a5ff);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, (float)leftX - 100, (float)topY - 100, W + 200, H + 200);
+        rr_renderer_fill(this->renderer);
+
+        // Квадратное солнце в левом верхнем углу с пульсацией
+        float sun_x = (float)leftX + W * 0.12f;
+        float sun_y = (float)topY + H * 0.14f;
+        float pulse = sinf(t * 1.5f) * 3.0f;
+        rr_renderer_set_fill(this->renderer, 0x44fff394);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, sun_x - 32 - pulse, sun_y - 32 - pulse, 64 + pulse * 2, 64 + pulse * 2);
+        rr_renderer_fill(this->renderer);
+        rr_renderer_set_fill(this->renderer, 0xfffff7a8);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, sun_x - 24, sun_y - 24, 48, 48);
+        rr_renderer_fill(this->renderer);
+
+        // Плывущие 2D облака
+        rr_renderer_set_fill(this->renderer, 0xeef8fbff);
+        for (int i = 0; i < 4; i++) {
+            float speed = (i % 2 == 0) ? 14.0f : 9.0f;
+            float cw = (i % 2 == 0) ? 140.0f : 180.0f;
+            float cx = (float)leftX - cw + fmodf(t * speed + i * (W / 3.2f), W + cw * 2.0f);
+            float cy = (float)topY + H * (0.10f + (i % 3) * 0.09f);
+            rr_renderer_begin_path(this->renderer);
+            rr_renderer_rect(this->renderer, cx, cy, cw, 22);
+            rr_renderer_rect(this->renderer, cx + 26, cy - 14, cw - 52, 14);
+            rr_renderer_fill(this->renderer);
+        }
+
+        // Надпись MINECRAFT над логотипом Rysteria
+        float ty = (float)topY + H * 0.08f;
+        rr_renderer_set_text_baseline(this->renderer, 1);
+        rr_renderer_set_text_align(this->renderer, 1);
+        rr_renderer_set_text_size(this->renderer, 42);
+        rr_renderer_set_fill(this->renderer, 0xff2b2b2b);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_fill_text(this->renderer, "MINECRAFT", 4.0f, ty + 4.0f);
+        rr_renderer_set_fill(this->renderer, 0xffe6e6e6);
+        rr_renderer_set_stroke(this->renderer, 0xff141414);
+        rr_renderer_set_line_width(this->renderer, 4);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_stroke_text(this->renderer, "MINECRAFT", 0.0f, ty);
+        rr_renderer_fill_text(this->renderer, "MINECRAFT", 0.0f, ty);
+
+        // Пульсирующий жёлтый сплеш-текст в стиле Minecraft справа от логотипа
+        struct rr_renderer_context_state sp_state;
+        rr_renderer_context_state_init(this->renderer, &sp_state);
+        rr_renderer_translate(this->renderer, 195.0f, ty + 68.0f);
+        rr_renderer_rotate(this->renderer, -0.32f);
+        float sp_sc = 1.0f + sinf(t * 4.0f) * 0.07f;
+        rr_renderer_scale(this->renderer, sp_sc);
+        rr_renderer_set_text_size(this->renderer, 18);
+        rr_renderer_set_fill(this->renderer, 0xff3b3000);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_fill_text(this->renderer, "2D BLOCK EDITION!", 2.0f, 2.0f);
+        rr_renderer_set_fill(this->renderer, 0xffffff00);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_fill_text(this->renderer, "2D BLOCK EDITION!", 0.0f, 0.0f);
+        rr_renderer_context_state_free(this->renderer, &sp_state);
+
+        // 2D Трава, земля и пиксельные цветы
+        float gy = (float)bottomY - H * 0.22f;
+        float bs = 48.0f;
+        float startX = floorf((float)leftX / bs) * bs - bs;
+        int idx = 0;
+        for (float bx = startX; bx < (float)rightX + bs; bx += bs, idx++) {
+            rr_renderer_set_fill(this->renderer, 0xff52b035);
+            rr_renderer_begin_path(this->renderer);
+            rr_renderer_rect(this->renderer, bx, gy, bs, 15.0f);
+            rr_renderer_fill(this->renderer);
+            rr_renderer_set_fill(this->renderer, 0xff7d5230);
+            rr_renderer_begin_path(this->renderer);
+            rr_renderer_rect(this->renderer, bx, gy + 15.0f, bs, H);
+            rr_renderer_fill(this->renderer);
+            rr_renderer_set_stroke(this->renderer, 0x33141414);
+            rr_renderer_set_line_width(this->renderer, 2);
+            rr_renderer_begin_path(this->renderer);
+            rr_renderer_rect(this->renderer, bx, gy, bs, bs);
+            rr_renderer_stroke(this->renderer);
+
+            // Цветы и пучки травы на блоках
+            if (idx % 4 == 1) {
+                rr_renderer_set_fill(this->renderer, 0xff3b8c24);
+                rr_renderer_begin_path(this->renderer);
+                rr_renderer_rect(this->renderer, bx + 18, gy - 12, 4, 12);
+                rr_renderer_fill(this->renderer);
+                rr_renderer_set_fill(this->renderer, (idx % 8 == 1) ? 0xffe62e2e : 0xfff5d428);
+                rr_renderer_begin_path(this->renderer);
+                rr_renderer_rect(this->renderer, bx + 14, gy - 20, 12, 10);
+                rr_renderer_fill(this->renderer);
+            }
+        }
+
+        // Пиксельное 2D дерево слева на краю
+        float tx = (float)leftX + W * 0.06f;
+        rr_renderer_set_fill(this->renderer, 0xff5c3c21);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, tx, gy - 110, 26, 110);
+        rr_renderer_fill(this->renderer);
+        rr_renderer_set_fill(this->renderer, 0xff3a8f28);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, tx - 38, gy - 165, 102, 58);
+        rr_renderer_rect(this->renderer, tx - 20, gy - 195, 66, 32);
+        rr_renderer_fill(this->renderer);
+
+        // Бегущая свинка (двигается слева направо и перебирает ногами)
+        float pig_x = (float)leftX - 80.0f + fmodf(t * 42.0f, W + 160.0f);
+        float pig_step = sinf(t * 10.0f) * 5.0f;
+        float pig_y = gy - 44.0f - fabsf(sinf(t * 10.0f)) * 3.0f;
+        rr_renderer_set_fill(this->renderer, 0xfff29ca3);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, pig_x, pig_y + 10, 48, 22);
+        rr_renderer_rect(this->renderer, pig_x + 36, pig_y, 24, 24);
+        rr_renderer_rect(this->renderer, pig_x + 4 + pig_step, pig_y + 32, 10, 12);
+        rr_renderer_rect(this->renderer, pig_x + 32 - pig_step, pig_y + 32, 10, 12);
+        rr_renderer_fill(this->renderer);
+        rr_renderer_set_fill(this->renderer, 0xffd97882);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, pig_x + 54, pig_y + 10, 8, 10);
+        rr_renderer_fill(this->renderer);
+        rr_renderer_set_fill(this->renderer, 0xff141414);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, pig_x + 48, pig_y + 6, 4, 4);
+        rr_renderer_fill(this->renderer);
+
+        // Подпрыгивающий Крипер справа
+        float kx = (float)rightX - W * 0.16f + sinf(t * 1.2f) * 35.0f;
+        float k_hop = fabsf(sinf(t * 4.5f)) * 10.0f;
+        float ky = gy - 76.0f - k_hop;
+        rr_renderer_set_fill(this->renderer, 0xff41ae36);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, kx, ky, 28, 28);
+        rr_renderer_rect(this->renderer, kx + 4, ky + 28, 20, 34);
+        rr_renderer_rect(this->renderer, kx - 2, ky + 62, 12, 14);
+        rr_renderer_rect(this->renderer, kx + 18, ky + 62, 12, 14);
+        rr_renderer_fill(this->renderer);
+        rr_renderer_set_fill(this->renderer, 0xff141414);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, kx + 5, ky + 7, 5, 5);
+        rr_renderer_rect(this->renderer, kx + 18, ky + 7, 5, 5);
+        rr_renderer_rect(this->renderer, kx + 11, ky + 13, 6, 8);
+        rr_renderer_rect(this->renderer, kx + 8, ky + 17, 12, 7);
+        rr_renderer_fill(this->renderer);
+
+        // Летающая по волне пчела с машущими крыльями
+        float beex = (float)rightX - W * 0.25f + cosf(t * 1.8f) * 65.0f;
+        float beey = gy - 145.0f + sinf(t * 4.0f) * 16.0f;
+        float wing_h = 6.0f + fabsf(sinf(t * 28.0f)) * 6.0f;
+        rr_renderer_set_fill(this->renderer, 0xfff5c828);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, beex, beey, 28, 18);
+        rr_renderer_fill(this->renderer);
+        rr_renderer_set_fill(this->renderer, 0xff2b2018);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, beex + 8, beey, 5, 18);
+        rr_renderer_rect(this->renderer, beex + 18, beey, 5, 18);
+        rr_renderer_fill(this->renderer);
+        rr_renderer_set_fill(this->renderer, 0xddf0fbff);
+        rr_renderer_begin_path(this->renderer);
+        rr_renderer_rect(this->renderer, beex + 8, beey - wing_h, 12, wing_h);
+        rr_renderer_fill(this->renderer);
+    } else {
 #define GRID_SIZE (512.0f)
         double newLeftX = floorf(leftX / GRID_SIZE) * GRID_SIZE;
         double newTopY = floorf(topY / GRID_SIZE) * GRID_SIZE;
@@ -1683,15 +1875,32 @@ void rr_game_tick(struct rr_game *this, float delta)
                                       currY + GRID_SIZE / 2);
                 rr_renderer_scale(this->renderer, (GRID_SIZE + 2) / 256);
                 if (this->selected_biome == rr_biome_id_hell_creek ||
-                    this->selected_biome == rr_biome_id_pvp)
-                    rr_renderer_draw_tile_hell_creek(this->renderer,
-                                                     tile_index);
-                else
-                    rr_renderer_draw_tile_garden(this->renderer, tile_index);
+            this->selected_biome == rr_biome_id_pvp ||
+            (this->selected_biome == rr_biome_id_minecraft && newLeftX > 108.0f * GRID_SIZE && currY < 52.0f * GRID_SIZE))
+            rr_renderer_draw_tile_hell_creek(this->renderer, tile_index);
+        else {
+            rr_renderer_draw_tile_garden(this->renderer, tile_index);
+            if (this->selected_biome == rr_biome_id_minecraft) {
+                float gx = newLeftX / GRID_SIZE;
+                float gy = currY / GRID_SIZE;
+                if (gx < 52.0f && gy > 108.0f) {
+                    rr_renderer_set_fill(this->renderer, 0x99dff6ff);
+                    rr_renderer_begin_path(this->renderer);
+                    rr_renderer_rect(this->renderer, -128.0f, -128.0f, 256.0f, 256.0f);
+                    rr_renderer_fill(this->renderer);
+                } else if (gx > 108.0f && gy > 108.0f) {
+                    rr_renderer_set_fill(this->renderer, 0x440b5328);
+                    rr_renderer_begin_path(this->renderer);
+                    rr_renderer_rect(this->renderer, -128.0f, -128.0f, 256.0f, 256.0f);
+                    rr_renderer_fill(this->renderer);
+                }
+            }
+        }
                 rr_renderer_context_state_free(this->renderer, &state);
             }
         }
 #undef GRID_SIZE
+    }
         struct rr_simulation *sim = this->simulation;
         rr_simulation_create_component_vectors(sim);
         if (rr_frand() < 0.05)
@@ -1810,12 +2019,15 @@ void rr_game_tick(struct rr_game *this, float delta)
             rr_write_dev_cheat_packets(this, 0);
         }
         if ((!this->simulation_ready &&
-             rr_bitset_get_bit(this->input_data->keys_pressed_this_tick, 13)) ||
+             rr_bitset_get_bit(this->input_data->keys_pressed_this_tick, 13) || rr_auto_enter_portal) ||
             (this->simulation_ready && !this->cache.disable_leave_hotkey &&
              rr_bitset_get_bit(this->input_data->keys_pressed_this_tick, 27)))
         {
-            if (!this->simulation_ready)
-                rr_write_dev_cheat_packets(this, 1);
+                if (!this->simulation_ready)
+        {
+            rr_auto_enter_portal = 0;
+            rr_write_dev_cheat_packets(this, 1);
+        }
             struct proto_bug encoder;
             proto_bug_init(&encoder, RR_OUTGOING_PACKET);
             proto_bug_write_uint8(&encoder, this->socket.quick_verification, "qv");
@@ -1964,7 +2176,7 @@ void rr_game_connect_socket(struct rr_game *this)
 
 void rr_game_select_biome(struct rr_game *this, uint8_t biome)
 {
-    if (biome >= rr_biome_id_garden || RR_BIOME_SERVERS[biome].port == 0)
+    if (biome >= rr_biome_id_max || RR_BIOME_SERVERS[biome].port == 0)
         return;
     if (this->selected_biome == biome)
         return;
@@ -2002,4 +2214,16 @@ void rr_rivet_lobby_on_find(char *s, char *token, uint16_t port, void *_game)
     sprintf(link, "ws%s://%s:%u\n", port == 443 ? "s" : "", s, port);
     memcpy(game->rivet_player_token, token, 400);
     rr_websocket_connect_to(&game->socket, link);
+}
+
+void rr_send_shop_op(struct rr_game *this, uint8_t op, uint8_t a1, uint8_t a2) {
+    if (!this) return;
+    struct proto_bug encoder;
+    proto_bug_init(&encoder, RR_OUTGOING_PACKET);
+    proto_bug_write_uint8(&encoder, this->socket.quick_verification, "qv");
+    proto_bug_write_uint8(&encoder, 250, "header");
+    proto_bug_write_uint8(&encoder, op, "op");
+    proto_bug_write_uint8(&encoder, a1, "a1");
+    proto_bug_write_uint8(&encoder, a2, "a2");
+    rr_websocket_send(&this->socket, encoder.current - encoder.start);
 }

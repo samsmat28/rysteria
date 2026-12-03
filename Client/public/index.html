@@ -82,6 +82,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             }
             var rrolfScript = null;
         </script>
-        <script src="rrolf-client.js" onerror="rrolfError()" onload="rrolfScript = this"></script>
-    </body>
+        <script src="rrolf-client.js?v=clean" onerror="rrolfError()" onload="rrolfScript = this"></script>
+    <script>
+window.__mcMapKeys = true;
+window.addEventListener('keydown', function(e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (!e.repeat && (e.code === 'KeyG' || e.key === 'g' || e.key === 'G' || e.key === 'п' || e.key === 'П')) {
+        if (window.Module && Module._rr_tg) Module._rr_tg();
+    }
+    if (!e.repeat && (e.code === 'KeyR' || e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К')) {
+        if (window.Module && Module._rr_tr) document.querySelector('canvas').dispatchEvent(new MouseEvent('click'));
+    }
+}, true);
+</script></body>
 </html>

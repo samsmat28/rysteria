@@ -53,10 +53,26 @@ static void labeled_button_on_render(struct rr_ui_element *this,
     rr_renderer_set_fill(renderer, this->fill);
     rr_renderer_set_line_width(renderer, this->abs_height / 8);
     rr_renderer_begin_path(renderer);
-    rr_renderer_round_rect(renderer, -this->abs_width / 2,
-                           -this->abs_height / 2, this->abs_width,
-                           this->abs_height, 6);
+    float px = 3.0f, bx = -this->abs_width / 2.0f, by = -this->abs_height / 2.0f, bw = this->abs_width, bh = this->abs_height;
+    rr_renderer_set_fill(renderer, 0xff101010); rr_renderer_begin_path(renderer);
+    rr_renderer_rect(renderer, bx + px, by + bh, bw, px * 1.5f); rr_renderer_rect(renderer, bx + bw, by + px, px * 1.5f, bh);
     rr_renderer_fill(renderer);
+    rr_renderer_set_fill(renderer, this->fill); rr_renderer_begin_path(renderer);
+    rr_renderer_rect(renderer, bx, by, bw, bh); rr_renderer_fill(renderer);
+    for (int gy = 1; gy < (int)(bh / px) - 1; gy++) {
+        for (int gx = 1; gx < (int)(bw / px) - 1; gx++) {
+            uint32_t hsh = (uint32_t)(gx * 374761393u + gy * 668265263u);
+            if (((hsh ^ (hsh >> 13)) & 3u) == 0u) {
+                rr_renderer_set_fill(renderer, (hsh & 4u) ? 0x22ffffff : 0x26000000);
+                rr_renderer_begin_path(renderer); rr_renderer_rect(renderer, bx + gx * px, by + gy * px, px, px); rr_renderer_fill(renderer);
+            }
+        }
+    }
+    rr_renderer_set_fill(renderer, 0x66ffffff); rr_renderer_begin_path(renderer);
+    rr_renderer_rect(renderer, bx, by, bw, px); rr_renderer_rect(renderer, bx, by, px, bh); rr_renderer_fill(renderer);
+    rr_renderer_set_fill(renderer, 0x77000000); rr_renderer_begin_path(renderer);
+    rr_renderer_rect(renderer, bx, by + bh - px, bw, px); rr_renderer_rect(renderer, bx + bw - px, by, px, bh); rr_renderer_fill(renderer);
+
     if (this->fill >= 0xff000000)
     {
         rr_renderer_add_color_filter(renderer, 0xff000000, 0.2);

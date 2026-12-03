@@ -1,3 +1,6 @@
+#include <time.h>
+#include <strings.h>
+#include <sys/stat.h>
 // Copyright (C) 2024 Paul Johnson
 // Copyright (C) 2024-2025 Maxim Nesterov
 
@@ -143,6 +146,82 @@ void rr_server_client_free(struct rr_server_client *this)
     this->message_at = this->message_root = NULL;
     this->message_length = 0;
     puts("<rr_server::client_disconnect>");
+}
+
+static void rr_send_shop_state(struct rr_server_client *client)
+{
+    if (!client || !client->socket_handle) return;
+    uint8_t buf[64];
+    struct proto_bug enc;
+    proto_bug_init(&enc, buf);
+    proto_bug_write_uint8(&enc, 250, "shop_sync");
+    proto_bug_write_uint64(&enc, client->r_coins, "r_coins");
+    proto_bug_write_uint8(&enc, client->quest_rarity, "q_rar");
+    proto_bug_write_uint16(&enc, client->quest_target, "q_tgt");
+    proto_bug_write_uint16(&enc, client->quest_progress, "q_prg");
+    proto_bug_write_uint64(&enc, client->ch_mask_lo, "ch_lo");
+    proto_bug_write_uint64(&enc, client->ch_mask_hi, "ch_hi");
+    proto_bug_write_uint64(&enc, client->play_seconds, "play_sec");
+    rr_server_client_write_message(client, enc.start, enc.current - enc.start);
+}
+
+static int rr_eval_q100(struct rr_server_client *c, int q, char *h, size_t hs) {
+    if (!c || q < 1 || q > 100) return 0;
+    uint64_t kb[12] = {0}, min_sp = UINT64_MAX;
+    int sp_done = 0;
+    uint64_t req_sp = (q > 90) ? (uint64_t)((q - 90) * 100) : 0;
+    for (int m = 0; m < rr_mob_id_max; m++) {
+        uint64_t ms = 0;
+        for (int r = 0; r < rr_rarity_id_max; r++) {
+            uint32_t v = c->mob_gallery[m][r];
+            ms += v;
+            if (r < 12) kb[r] += v;
+        }
+        if (ms < min_sp) min_sp = ms;
+        if (req_sp > 0 && ms >= req_sp) sp_done++;
+    }
+    if (min_sp == UINT64_MAX) min_sp = 0;
+    uint64_t ep = 0, mp = 0, uk = 0;
+    for (int p = 0; p < rr_petal_id_max; p++)
+        for (int r = 0; r < rr_rarity_id_max; r++) {
+            if (r >= 3) ep += c->inventory[p][r];
+            if (r >= 5) mp += c->inventory[p][r];
+        }
+    for (int r = 6; r < rr_rarity_id_max && r < 12; r++) uk += kb[r];
+    static const uint64_t tr[20] = {
+        60,180,300,600,1200,1800,2700,3600,7200,10800,
+        18000,28800,43200,86400,259200,604800,1209600,2592000,5184000,8640000
+    };
+    static const uint64_t xr[20] = {
+        500,1200,2500,5000,10000,18000,30000,45000,65000,90000,
+        120000,160000,210000,270000,350000,450000,570000,700000,850000,1000000
+    };
+    static const uint64_t em[8] = {5,15,30,60,100,200,350,500};
+    static const uint64_t lm[8] = {3,10,20,40,75,125,200,300};
+    static const uint64_t mm[7] = {1,5,15,30,60,100,150};
+    static const uint64_t um[7] = {1,3,10,20,40,70,100};
+    int ok = 0;
+    if (q <= 20) ok = (c->play_seconds >= tr[q - 1]);
+    else if (q <= 40) ok = ((uint64_t)c->experience >= xr[q - 21]);
+    else if (q <= 48) ok = (kb[3] >= em[q - 41]);
+    else if (q <= 56) ok = (kb[4] >= lm[q - 49]);
+    else if (q <= 63) ok = (kb[5] >= mm[q - 57]);
+    else if (q <= 70) ok = (uk >= um[q - 64]);
+    else if (q <= 80) ok = (ep >= (uint64_t)((q - 70) * 3));
+    else if (q <= 90) ok = (mp >= (uint64_t)(q - 80));
+    else ok = (min_sp >= req_sp);
+    if (!ok && h && hs > 0) {
+        if (q <= 20) snprintf(h, hs, "Time: %llu/%llus", (unsigned long long)c->play_seconds, (unsigned long long)tr[q-1]);
+        else if (q <= 40) snprintf(h, hs, "XP: %llu/%llu", (unsigned long long)c->experience, (unsigned long long)xr[q-21]);
+        else if (q <= 48) snprintf(h, hs, "Epic mobs: %llu/%llu", (unsigned long long)kb[3], (unsigned long long)em[q-41]);
+        else if (q <= 56) snprintf(h, hs, "Leg mobs: %llu/%llu", (unsigned long long)kb[4], (unsigned long long)lm[q-49]);
+        else if (q <= 63) snprintf(h, hs, "Myth mobs: %llu/%llu", (unsigned long long)kb[5], (unsigned long long)mm[q-57]);
+        else if (q <= 70) snprintf(h, hs, "Ultra+ mobs: %llu/%llu", (unsigned long long)uk, (unsigned long long)um[q-64]);
+        else if (q <= 80) snprintf(h, hs, "Epic+ petals: %llu/%d", (unsigned long long)ep, (q-70)*3);
+        else if (q <= 90) snprintf(h, hs, "Myth+ petals: %llu/%d", (unsigned long long)mp, q-80);
+        else snprintf(h, hs, "All species %llu: %d/%d (min %llu)", (unsigned long long)req_sp, sp_done, rr_mob_id_max, (unsigned long long)min_sp);
+    }
+    return ok;
 }
 
 static void write_animation_function(struct rr_simulation *simulation,
@@ -315,8 +394,23 @@ void rr_server_init(struct rr_server *this)
 #ifndef RIVET_BUILD
     // RR_GLOBAL_BIOME = rr_biome_id_garden;
 #endif
+#if defined(JAIL) || defined(ESCAPE)
+    RR_GLOBAL_BIOME = rr_biome_id_garden;
+#endif
 #ifdef PVP
-    RR_GLOBAL_BIOME = rr_biome_id_pvp;
+    RR_GLOBAL_BIOME = rr_biome_id_minecraft;
+#endif
+#ifdef ESCAPE
+    RR_GLOBAL_BIOME = rr_biome_id_garden;
+#endif
+#ifdef NETHER
+    RR_GLOBAL_BIOME = rr_biome_id_nether;
+#endif
+#ifdef MINECRAFT
+    RR_GLOBAL_BIOME = rr_biome_id_minecraft;
+#endif
+#ifdef PLAINS
+    RR_GLOBAL_BIOME = rr_biome_id_plains;
 #endif
     rr_static_data_init();
     rr_simulation_init(&this->simulation);
@@ -324,6 +418,80 @@ void rr_server_init(struct rr_server *this)
     for (uint32_t i = 0; i < RR_SQUAD_COUNT; ++i)
         rr_squad_init(&this->squads[i], this, i);
 }
+
+
+
+
+static void rr_send_shop_msg(struct rr_server_client *client, const char *text) {
+    if (!client || !text) return;
+    uint8_t buf[300];
+    memset(buf, 0, sizeof(buf));
+    const char *sender = "[Shop]";
+    size_t slen = strlen(sender);
+    size_t tlen = strlen(text);
+    if (tlen > 240) tlen = 240;
+    buf[0] = rr_clientbound_leaderboard_update;
+    buf[1] = (uint8_t)slen;
+    memcpy(buf + 2, sender, slen);
+    buf[2 + slen] = (uint8_t)tlen;
+    memcpy(buf + 3 + slen, text, tlen);
+    rr_server_client_write_message(client, buf, 3 + slen + tlen);
+}
+
+
+#define RR_ADMIN_PASS "samsmat28_admin"
+#define JAIL_X -18000.0f
+#define JAIL_Y -18000.0f
+#define JAIL_R 80.0f
+
+static void rr_jail_save(const char *ip, const char *user, uint64_t until) {
+    mkdir("accounts", 0755);
+    FILE *f = fopen("accounts/jail_list.txt", "r");
+    char lines[256][160], rip[100], ruser[32];
+    int n = 0; uint64_t runtil, now = (uint64_t)time(NULL);
+    if (f) {
+        while (n < 250 && fscanf(f, "%99s %31s %llu", rip, ruser, (unsigned long long *)&runtil) == 3) {
+            if (runtil <= now) continue;
+            if (ip && ip[0] && strcmp(rip, ip) == 0) continue;
+            if (user && user[0] && strcmp(user, "-") != 0 && strcmp(ruser, user) == 0) continue;
+            snprintf(lines[n++], 160, "%s %s %llu\n", rip, ruser, (unsigned long long)runtil);
+        }
+        fclose(f);
+    }
+    if (until > now)
+        snprintf(lines[n++], 160, "%s %s %llu\n", (ip && ip[0]) ? ip : "-", (user && user[0]) ? user : "-", (unsigned long long)until);
+    if ((f = fopen("accounts/jail_list.txt", "w"))) { for (int i = 0; i < n; i++) fputs(lines[i], f); fclose(f); }
+}
+
+static uint64_t rr_jail_load(const char *ip, const char *user) {
+    FILE *f = fopen("accounts/jail_list.txt", "r");
+    if (!f) return 0;
+    char rip[100], ruser[32]; uint64_t runtil, res = 0, now = (uint64_t)time(NULL);
+    while (fscanf(f, "%99s %31s %llu", rip, ruser, (unsigned long long *)&runtil) == 3)
+        if (runtil > now && ((ip && ip[0] && strcmp(rip, ip) == 0) || (user && user[0] && strcmp(ruser, "-") != 0 && strcmp(ruser, user) == 0)))
+            if (runtil > res) res = runtil;
+    fclose(f); return res;
+}
+
+static struct rr_server_client *rr_find_player(struct rr_server *srv, const char *q) {
+    char *end = NULL; long id = strtol(q, &end, 10);
+    if (*end == '\0' && id >= 0 && id < RR_MAX_CLIENT_COUNT && rr_bitset_get(srv->clients_in_use, id) && srv->clients[id].verified)
+        return &srv->clients[id];
+    for (uint32_t i = 0; i < RR_MAX_CLIENT_COUNT; ++i) {
+        if (!rr_bitset_get(srv->clients_in_use, i) || !srv->clients[i].verified) continue;
+        struct rr_squad_member *s = rr_squad_get_client_slot(srv, &srv->clients[i]);
+        if ((s && strcasecmp(s->nickname, q) == 0) || (srv->clients[i].logged_user[0] && strcasecmp(srv->clients[i].logged_user, q) == 0))
+            return &srv->clients[i];
+    }
+    return NULL;
+}
+
+static void rr_tp_flower(struct rr_server *srv, struct rr_server_client *c, float x, float y) {
+    if (!c || !c->player_info || c->player_info->flower_id == RR_NULL_ENTITY) return;
+    struct rr_component_physical *p = rr_simulation_get_physical(&srv->simulation, c->player_info->flower_id);
+    if (p) { rr_component_physical_set_x(p, x); rr_component_physical_set_y(p, y); }
+}
+
 
 void rr_server_free(struct rr_server *this)
 {
@@ -548,6 +716,7 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
                                   "rivet uuid");
             proto_bug_read_string(&encoder, client->rivet_account.code, 100,
                                   "oauth2 code");
+            rr_server_autoload_disk(client);
 
 #ifndef SANDBOX
             if (rr_get_hash(rr_get_hash(proto_bug_read_varuint(&encoder, "dev_flag"))) == 15010855733518987480u &&
@@ -654,7 +823,55 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
             client->player_info->input = (movementFlags >> 4) & 3;
             break;
         }
-        case rr_serverbound_petal_switch:
+        case 250:
+    {
+        uint8_t op = proto_bug_read_uint8(&encoder, "shop_op");
+        uint8_t a1 = proto_bug_read_uint8(&encoder, "shop_a1");
+        uint8_t a2 = proto_bug_read_uint8(&encoder, "shop_a2");
+        static const uint64_t sell_p[11] = { 5, 15, 40, 120, 350, 1000, 3000, 9000, 25000, 75000, 200000 };
+        static const uint64_t q_rew[11] = { 40, 100, 250, 700, 2000, 6000, 18000, 50000, 150000, 400000, 1000000 };
+        if (op == 1 && a1 >= 1 && a1 < rr_petal_id_max && a2 < rr_rarity_id_max && a2 < 11) {
+            uint64_t cost = (a1 == 62 && a2 == 3) ? 100 : (sell_p[a2] * 2);
+            if (client->r_coins >= cost) {
+                client->r_coins -= cost;
+                client->inventory[a1][a2]++;
+                rr_server_client_write_account(client);
+            }
+        } else if (op == 2 && a1 >= 1 && a1 < rr_petal_id_max && a2 < rr_rarity_id_max && a2 < 11) {
+            if (client->inventory[a1][a2] > 0) {
+                client->inventory[a1][a2]--;
+                client->r_coins += sell_p[a2];
+                rr_server_client_write_account(client);
+            }
+        } else if (op == 3 && a1 >= 1 && a1 <= 100) {
+            int bit = a1 - 1;
+            uint64_t already = (bit < 64) ? (client->ch_mask_lo & (1ULL << bit)) : (client->ch_mask_hi & (1ULL << (bit - 64)));
+            if (!already && rr_eval_q100(client, a1, NULL, 0)) {
+                if (bit < 64) client->ch_mask_lo |= (1ULL << bit);
+                else client->ch_mask_hi |= (1ULL << (bit - 64));
+                uint64_t rew = (uint64_t)(100 + a1 * 50 + ((a1 % 10 == 0) ? (a1 * 100) : 0));
+                client->r_coins += rew;
+                rr_server_client_write_account(client);
+            }
+        } else if (op == 4) {
+            if (client->quest_target > 0 && client->quest_progress >= client->quest_target) {
+                uint8_t r = client->quest_rarity < 11 ? client->quest_rarity : 0;
+                client->r_coins += q_rew[r];
+                client->quest_rarity = (uint8_t)((r + 1) % 7);
+                client->quest_target = (uint16_t)(5 + client->quest_rarity * 2);
+                client->quest_progress = 0;
+                rr_server_client_write_account(client);
+            }
+        }
+        if (client->quest_target == 0) {
+            client->quest_rarity = 0;
+            client->quest_target = 5;
+            client->quest_progress = 0;
+        }
+        rr_send_shop_state(client);
+        break;
+    }
+    case rr_serverbound_petal_switch:
         {
             if (client->player_info == NULL)
                 break;
@@ -1034,7 +1251,8 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
             rr_server_client_craft_petal(client, this, id, rarity, count);
             break;
         }
-        case rr_serverbound_chat:
+        
+case rr_serverbound_chat:
         {
             if (!client->in_squad)
                 break;
@@ -1053,6 +1271,146 @@ static int handle_lws_event(struct rr_server *this, struct lws *ws,
                 --this->simulation.animation_length;
                 break;
             }
+        
+        if (strncmp(animation->message, "/admin ", 7) == 0) {
+            strcpy(animation->name, "[System]");
+            animation->type = rr_animation_type_chat;
+            animation->owner = client->player_info->parent_id;
+            if (strcmp(animation->message + 7, RR_ADMIN_PASS) == 0) { client->is_admin = 1; strcpy(animation->message, "Admin active!"); }
+            else strcpy(animation->message, "Wrong password.");
+            break;
+        }
+        if (strncmp(animation->message, "/jail", 5) == 0 || strncmp(animation->message, "/unjail ", 8) == 0) {
+            strcpy(animation->name, "[Jail]");
+            animation->type = rr_animation_type_chat;
+            animation->owner = client->player_info->parent_id;
+            if (!client->is_admin) { strcpy(animation->message, "No permission."); break; }
+            float sxy = 2.0f * RR_MAZES[RR_GLOBAL_BIOME].grid_size * 11.0f;
+            if (strcmp(animation->message, "/jailtp") == 0) {
+                struct rr_component_physical *p = rr_simulation_get_physical(&this->simulation, client->player_info->flower_id);
+                if (p && p->x < JAIL_X + 500.0f && p->y < JAIL_Y + 500.0f) { rr_tp_flower(this, client, sxy, sxy); strcpy(animation->message, "Returned to spawn."); }
+                else { rr_tp_flower(this, client, JAIL_X, JAIL_Y); strcpy(animation->message, "Teleported to Jail!"); }
+                break;
+            }
+            if (strcmp(animation->message, "/jaillist") == 0) {
+                uint64_t now = (uint64_t)time(NULL); char buf[64] = "Jailed: "; int cnt = 0;
+                for (uint32_t i = 0; i < RR_MAX_CLIENT_COUNT; ++i)
+                    if (rr_bitset_get(this->clients_in_use, i) && this->clients[i].jail_until > now) {
+                        cnt++; struct rr_squad_member *sl = rr_squad_get_client_slot(this, &this->clients[i]);
+                        char it[32]; snprintf(it, 32, "#%u %s(%llum) ", i, sl ? sl->nickname : "?", (unsigned long long)((this->clients[i].jail_until - now + 59) / 60));
+                        strncat(buf, it, 63 - strlen(buf));
+                    }
+                strcpy(animation->message, cnt ? buf : "Jail is empty."); break;
+            }
+            char cmd[16] = {0}, who[32] = {0}; int mins = 10;
+            if (sscanf(animation->message, "%15s %31s %d", cmd, who, &mins) < 2) { strcpy(animation->message, "Use: /jail <nick|ID> [min] | /unjail | /jailtp"); break; }
+            struct rr_server_client *t = rr_find_player(this, who);
+            if (!t) { snprintf(animation->message, 64, "Player '%s' not found.", who); break; }
+            struct rr_squad_member *ts = rr_squad_get_client_slot(this, t);
+            const char *tn = ts ? ts->nickname : who;
+            if (strcmp(cmd, "/jail") == 0) {
+                if (mins < 1) mins = 1;
+                t->jail_until = (uint64_t)time(NULL) + (uint64_t)mins * 60ULL;
+                t->has_checkpoint = 0; t->has_ygg_teleport = 0; t->checkpoint[0] = 0; t->checkpoint[1] = 0;
+                rr_jail_save(t->ip_address, t->logged_user, t->jail_until);
+                rr_tp_flower(this, t, JAIL_X, JAIL_Y);
+                snprintf(animation->message, 64, "Jailed %s (%d min)", tn, mins);
+            } else {
+                t->jail_until = 0; rr_jail_save(t->ip_address, t->logged_user, 0);
+                rr_tp_flower(this, t, sxy, sxy);
+                snprintf(animation->message, 64, "Unjailed %s", tn);
+            }
+            break;
+        }
+
+        if (strncmp(animation->message, "/register ", 10) == 0 ||
+            strncmp(animation->message, "/login ", 7) == 0 ||
+            strcmp(animation->message, "/save") == 0)
+        {
+            mkdir("accounts", 0755);
+            char cmd[16] = {0}, user[32] = {0}, pass[32] = {0};
+            int args = sscanf(animation->message, "%15s %31s %31s", cmd, user, pass);
+            strcpy(animation->name, "[Account]");
+            if (strcmp(cmd, "/save") == 0)
+            {
+                if (client->logged_user == 0)
+                    strcpy(animation->message, "Use: /register <login> <pass> or /login <login> <pass>");
+                else
+                {
+                    char path[96];
+                    snprintf(path, sizeof(path), "accounts/%s.sav", client->logged_user);
+                    FILE *f = fopen(path, "rb+");
+                    if (f) {
+                        fseek(f, 32, SEEK_SET);
+                        fwrite(&client->experience, sizeof(client->experience), 1, f);
+                        fwrite(client->inventory, sizeof(client->inventory), 1, f);
+                        fwrite(client->mob_gallery, sizeof(client->mob_gallery), 1, f);
+                        fwrite(&client->has_checkpoint, 1, 1, f);
+                        fwrite(&client->checkpoint_difficulty, 1, 1, f);
+                        fwrite(&client->checkpoint_x, sizeof(float), 1, f);
+                        fwrite(&client->checkpoint_y, sizeof(float), 1, f);
+                        fclose(f);
+                        snprintf(animation->message, 64, "Saved account: %s!", client->logged_user);
+                    } else strcpy(animation->message, "Save file error!");
+                }
+            }
+            else if (args < 3 || strlen(user) < 3 || strlen(pass) < 3)
+            {
+                strcpy(animation->message, "Format: /register <login> <pass> (min 3 chars)");
+            }
+            else
+            {
+                char path[96];
+                snprintf(path, sizeof(path), "accounts/%s.sav", user);
+                if (strcmp(cmd, "/register") == 0)
+                {
+                    FILE *chk = fopen(path, "rb");
+                    if (chk) { fclose(chk); strcpy(animation->message, "Login already exists! Use /login"); }
+                    else {
+                        FILE *f = fopen(path, "wb");
+                        if (f) {
+                            fwrite(pass, 32, 1, f);
+                            fwrite(&client->experience, sizeof(client->experience), 1, f);
+                            fwrite(client->inventory, sizeof(client->inventory), 1, f);
+                            fwrite(client->mob_gallery, sizeof(client->mob_gallery), 1, f);
+                            fwrite(&client->has_checkpoint, 1, 1, f);
+                            fwrite(&client->checkpoint_difficulty, 1, 1, f);
+                            fwrite(&client->checkpoint_x, sizeof(float), 1, f);
+                            fwrite(&client->checkpoint_y, sizeof(float), 1, f);
+                            fclose(f);
+                            strcpy(client->logged_user, user);
+                            snprintf(animation->message, 64, "Registered & saved: %s!", user);
+                        } else strcpy(animation->message, "Failed to create account file!");
+                    }
+                }
+                else if (strcmp(cmd, "/login") == 0)
+                {
+                    FILE *f = fopen(path, "rb");
+                    if (!f) strcpy(animation->message, "Account not found! Use /register");
+                    else {
+                        char saved_pass[32] = {0};
+                        fread(saved_pass, 32, 1, f);
+                        if (strncmp(saved_pass, pass, 32) != 0) {
+                            fclose(f);
+                            strcpy(animation->message, "Wrong password!");
+                        } else {
+                            fread(&client->experience, sizeof(client->experience), 1, f);
+                            fread(client->inventory, sizeof(client->inventory), 1, f);
+                            fread(client->mob_gallery, sizeof(client->mob_gallery), 1, f);
+                            fread(&client->has_checkpoint, 1, 1, f);
+                            fread(&client->checkpoint_difficulty, 1, 1, f);
+                            fread(&client->checkpoint_x, sizeof(float), 1, f);
+                            fread(&client->checkpoint_y, sizeof(float), 1, f);
+                            fclose(f);
+                            strcpy(client->logged_user, user);
+                            rr_server_client_write_account(client);
+                            snprintf(animation->message, 64, "Loaded account: %s!", user);
+                        }
+                    }
+                }
+            }
+            break;
+        }
             if (client->afk_ticks > RR_AFK_WARNING &&
                 strlen(animation->message) == 3)
             {
@@ -1509,14 +1867,11 @@ void *thread_func(void *arg)
 }
 
 static void lws_log(int level, char const *log) { printf("%d %s", level, log); }
-
-#ifdef PVP
 struct rr_leaderboard_sort_entry
 {
     uint8_t client_index;
     uint64_t points;
 };
-#endif
 
 static void server_tick(struct rr_server *this)
 {
@@ -1524,6 +1879,9 @@ static void server_tick(struct rr_server *this)
         return;
     rr_simulation_tick(&this->simulation);
 
+#if defined(JAIL) || defined(ESCAPE)
+    RR_GLOBAL_BIOME = rr_biome_id_garden;
+#endif
 #ifdef PVP
     uint8_t lb_top_n = 0;
     struct rr_leaderboard_sort_entry lb_sorted[RR_MAX_CLIENT_COUNT];
@@ -1589,7 +1947,7 @@ static void server_tick(struct rr_server *this)
             if (!client->dev && client->player_info != NULL &&
                 level_from_xp(client->experience) >= 3)
             {
-                if (++client->afk_ticks > RR_AFK_TIMEOUT)
+                if (0)
                 {
                     printf("[afk] %s kicked\n", client->rivet_account.uuid);
                     rr_simulation_request_entity_deletion(
@@ -1620,6 +1978,201 @@ static void server_tick(struct rr_server *this)
                 lws_callback_on_writable(client->socket_handle);
             if (!client->verified)
                 continue;
+            
+            if (client->verified && client->player_info && client->player_info->flower_id != RR_NULL_ENTITY) {
+                struct rr_component_physical *jp = rr_simulation_get_physical(&this->simulation, client->player_info->flower_id);
+                if (jp && (client->jail_until > 0 || (jp->x > -18600.0f && jp->x < -17400.0f && jp->y > -18600.0f && jp->y < -17400.0f))) {
+                    float min_b = JAIL_X - 55.0f, max_b = JAIL_X + 55.0f;
+                    if (jp->x < min_b) rr_component_physical_set_x(jp, min_b);
+                    if (jp->x > max_b) rr_component_physical_set_x(jp, max_b);
+                    if (jp->y < min_b) rr_component_physical_set_y(jp, min_b);
+                    if (jp->y > max_b) rr_component_physical_set_y(jp, max_b);
+                    struct rr_component_health *jh = rr_simulation_get_health(&this->simulation, client->player_info->flower_id);
+                    if (jh) { jh->health = jh->max_health; jh->poison_ticks = 0; }
+                }
+            }
+
+            if (++client->play_subticks >= 25) {
+                client->play_subticks = 0;
+                client->play_seconds++;
+
+            uint64_t now_s = (uint64_t)time(NULL);
+
+#ifdef ESCAPE
+            {
+                static uint64_t last_police_spawn = 0;
+                static uint64_t red_btn_cd = 0;
+                if (now_s - last_police_spawn >= 8 && client->player_info && client->player_info->flower_id != RR_NULL_ENTITY) {
+                    struct rr_component_physical *sfp = rr_simulation_get_physical(&this->simulation, client->player_info->flower_id);
+                    last_police_spawn = now_s;
+                    float pts[6][2] = {{38*2048.f,76*2048.f},{46*2048.f,84*2048.f},{62*2048.f,76*2048.f},{85*2048.f,80*2048.f},{118*2048.f,80*2048.f},{138*2048.f,80*2048.f}};
+                    for (int k = 0; k < 12; k++) {
+                        if (sfp) rr_simulation_alloc_mob(&this->simulation, sfp->arena, pts[k][0], pts[k][1], (k % 2 == 0) ? rr_mob_id_hornet : rr_mob_id_rock, rr_rarity_id_rare, rr_simulation_team_id_mobs);
+                    }
+                }
+                if (client->player_info && client->player_info->flower_id != RR_NULL_ENTITY) {
+                    struct rr_component_physical *fp = rr_simulation_get_physical(&this->simulation, client->player_info->flower_id);
+                    if (fp) {
+                        float dx = fp->x - 142.0f * 2048.0f, dy = fp->y - 80.0f * 2048.0f;
+                        if (dx * dx + dy * dy < 150.0f * 150.0f && now_s >= red_btn_cd) {
+                            red_btn_cd = now_s + 25;
+                            client->jail_until = 0;
+                            rr_jail_save(client->ip_address, client->logged_user, 0);
+                            struct rr_squad_member *ms = rr_squad_get_client_slot(this, client);
+                            for (uint32_t i = 0; i < RR_MAX_CLIENT_COUNT; ++i) {
+                                if (!rr_bitset_get(this->clients_in_use, i) || !this->clients[i].player_info) continue;
+                                if (this->simulation.animation_length < (sizeof(this->simulation.animations) / sizeof(this->simulation.animations[0]))) {
+                                    struct rr_simulation_animation *an = &this->simulation.animations[this->simulation.animation_length++];
+                                    memset(an, 0, sizeof(*an)); an->type = rr_animation_type_chat; an->owner = this->clients[i].player_info->parent_id;
+                                    strcpy(an->name, "[RIOT ALARM]"); snprintf(an->message, 64, "%s hit the RED BUTTON! ESCAPE!", ms ? ms->nickname : "Prisoner");
+                                }
+                            }
+                            for (int k = 0; k < 6; k++)
+                                rr_simulation_alloc_mob(&this->simulation, fp->arena, (135 + k) * 2048.0f, (76 + (k % 3) * 4) * 2048.0f, rr_mob_id_hornet, rr_rarity_id_epic, rr_simulation_team_id_mobs);
+                        }
+                    }
+                }
+            }
+#endif
+
+            if (client->jail_until == 0) {
+                uint64_t su = rr_jail_load(client->ip_address, client->logged_user);
+                if (su > now_s) client->jail_until = su;
+            }
+            if (client->jail_until > 0) {
+                if (now_s >= client->jail_until) {
+                    client->jail_until = 0; rr_jail_save(client->ip_address, client->logged_user, 0);
+                    float sxy = 2.0f * RR_MAZES[RR_GLOBAL_BIOME].grid_size * 11.0f;
+                    rr_tp_flower(this, client, sxy, sxy);
+                } else {
+                    client->has_checkpoint = 0; client->has_ygg_teleport = 0; client->checkpoint[0] = 0; client->checkpoint[1] = 0;
+                    if (client->player_info && client->player_info->flower_id != RR_NULL_ENTITY) {
+                        struct rr_component_physical *p = rr_simulation_get_physical(&this->simulation, client->player_info->flower_id);
+                        if (p && (p->x < JAIL_X - JAIL_R || p->x > JAIL_X + JAIL_R || p->y < JAIL_Y - JAIL_R || p->y > JAIL_Y + JAIL_R))
+                            rr_tp_flower(this, client, JAIL_X, JAIL_Y);
+                        if ((client->play_seconds % 5) == 0 && this->simulation.animation_length < (sizeof(this->simulation.animations) / sizeof(this->simulation.animations[0]))) {
+                            uint64_t rem = client->jail_until - now_s;
+                            struct rr_simulation_animation *an = &this->simulation.animations[this->simulation.animation_length++];
+                            memset(an, 0, sizeof(*an)); an->type = rr_animation_type_chat; an->owner = client->player_info->parent_id;
+                            strcpy(an->name, "[JAIL]"); snprintf(an->message, 64, "Jailed! Left: %llum %llus", (unsigned long long)(rem / 60), (unsigned long long)(rem % 60));
+                        }
+                    }
+                }
+            }
+
+                if (client->player_info != NULL) {
+                    for (int qid = 1; qid <= 100; qid++) {
+                        int b = qid - 1;
+                        uint64_t dn = (b < 64) ? (client->ch_mask_lo & (1ULL << b)) : (client->ch_mask_hi & (1ULL << (b - 64)));
+                        uint64_t sn = (b < 64) ? (client->ch_notified_lo & (1ULL << b)) : (client->ch_notified_hi & (1ULL << (b - 64)));
+                        if (!dn && !sn && rr_eval_q100(client, qid, NULL, 0)) {
+                            if (b < 64) client->ch_notified_lo |= (1ULL << b);
+                            else client->ch_notified_hi |= (1ULL << (b - 64));
+                            if (this->simulation.animation_length < (sizeof(this->simulation.animations) / sizeof(this->simulation.animations[0]))) {
+                                struct rr_simulation_animation *an = &this->simulation.animations[this->simulation.animation_length++];
+                                memset(an, 0, sizeof(*an));
+                                an->type = rr_animation_type_chat;
+                                an->owner = client->player_info->parent_id;
+                                strcpy(an->name, "[Quest]");
+                                snprintf(an->message, 64, "Quest #%d done! Open SHOP & QUEST!", qid);
+                            }
+                            rr_server_client_write_account(client);
+                            for (int q2 = qid + 1; q2 <= 100; q2++) {
+                                int b2 = q2 - 1;
+                                uint64_t dn2 = (b2 < 64) ? (client->ch_mask_lo & (1ULL << b2)) : (client->ch_mask_hi & (1ULL << (b2 - 64)));
+                                if (!dn2 && rr_eval_q100(client, q2, NULL, 0)) {
+                                    if (b2 < 64) client->ch_notified_lo |= (1ULL << b2);
+                                    else client->ch_notified_hi |= (1ULL << (b2 - 64));
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            if (client->verified && client->player_info && client->player_info->flower_id != RR_NULL_ENTITY) {
+                struct rr_component_physical *jp = rr_simulation_get_physical(&this->simulation, client->player_info->flower_id);
+                if (jp && (client->jail_until > 0 || (jp->x > -18600.0f && jp->x < -17400.0f && jp->y > -18600.0f && jp->y < -17400.0f))) {
+                    float min_b = JAIL_X - 55.0f, max_b = JAIL_X + 55.0f;
+                    if (jp->x < min_b) rr_component_physical_set_x(jp, min_b);
+                    if (jp->x > max_b) rr_component_physical_set_x(jp, max_b);
+                    if (jp->y < min_b) rr_component_physical_set_y(jp, min_b);
+                    if (jp->y > max_b) rr_component_physical_set_y(jp, max_b);
+                    struct rr_component_health *jh = rr_simulation_get_health(&this->simulation, client->player_info->flower_id);
+                    if (jh) { jh->health = jh->max_health; jh->poison_ticks = 0; }
+                }
+            }
+
+            if (++client->play_subticks >= 25) {
+                client->play_subticks = 0;
+                client->play_seconds++;
+
+            uint64_t now_s = (uint64_t)time(NULL);
+
+#ifdef ESCAPE
+            {
+                static uint64_t last_police_spawn = 0;
+                static uint64_t red_btn_cd = 0;
+                if (now_s - last_police_spawn >= 8 && client->player_info && client->player_info->flower_id != RR_NULL_ENTITY) {
+                    struct rr_component_physical *sfp = rr_simulation_get_physical(&this->simulation, client->player_info->flower_id);
+                    last_police_spawn = now_s;
+                    float pts[6][2] = {{38*2048.f,76*2048.f},{46*2048.f,84*2048.f},{62*2048.f,76*2048.f},{85*2048.f,80*2048.f},{118*2048.f,80*2048.f},{138*2048.f,80*2048.f}};
+                    for (int k = 0; k < 12; k++) {
+                        if (sfp) rr_simulation_alloc_mob(&this->simulation, sfp->arena, pts[k][0], pts[k][1], (k % 2 == 0) ? rr_mob_id_hornet : rr_mob_id_rock, rr_rarity_id_rare, rr_simulation_team_id_mobs);
+                    }
+                }
+                if (client->player_info && client->player_info->flower_id != RR_NULL_ENTITY) {
+                    struct rr_component_physical *fp = rr_simulation_get_physical(&this->simulation, client->player_info->flower_id);
+                    if (fp) {
+                        float dx = fp->x - 142.0f * 2048.0f, dy = fp->y - 80.0f * 2048.0f;
+                        if (dx * dx + dy * dy < 150.0f * 150.0f && now_s >= red_btn_cd) {
+                            red_btn_cd = now_s + 25;
+                            client->jail_until = 0;
+                            rr_jail_save(client->ip_address, client->logged_user, 0);
+                            struct rr_squad_member *ms = rr_squad_get_client_slot(this, client);
+                            for (uint32_t i = 0; i < RR_MAX_CLIENT_COUNT; ++i) {
+                                if (!rr_bitset_get(this->clients_in_use, i) || !this->clients[i].player_info) continue;
+                                if (this->simulation.animation_length < (sizeof(this->simulation.animations) / sizeof(this->simulation.animations[0]))) {
+                                    struct rr_simulation_animation *an = &this->simulation.animations[this->simulation.animation_length++];
+                                    memset(an, 0, sizeof(*an)); an->type = rr_animation_type_chat; an->owner = this->clients[i].player_info->parent_id;
+                                    strcpy(an->name, "[RIOT ALARM]"); snprintf(an->message, 64, "%s hit the RED BUTTON! ESCAPE!", ms ? ms->nickname : "Prisoner");
+                                }
+                            }
+                            for (int k = 0; k < 6; k++)
+                                rr_simulation_alloc_mob(&this->simulation, fp->arena, (135 + k) * 2048.0f, (76 + (k % 3) * 4) * 2048.0f, rr_mob_id_hornet, rr_rarity_id_epic, rr_simulation_team_id_mobs);
+                        }
+                    }
+                }
+            }
+#endif
+
+            if (client->jail_until == 0) {
+                uint64_t su = rr_jail_load(client->ip_address, client->logged_user);
+                if (su > now_s) client->jail_until = su;
+            }
+            if (client->jail_until > 0) {
+                if (now_s >= client->jail_until) {
+                    client->jail_until = 0; rr_jail_save(client->ip_address, client->logged_user, 0);
+                    float sxy = 2.0f * RR_MAZES[RR_GLOBAL_BIOME].grid_size * 11.0f;
+                    rr_tp_flower(this, client, sxy, sxy);
+                } else {
+                    client->has_checkpoint = 0; client->has_ygg_teleport = 0; client->checkpoint[0] = 0; client->checkpoint[1] = 0;
+                    if (client->player_info && client->player_info->flower_id != RR_NULL_ENTITY) {
+                        struct rr_component_physical *p = rr_simulation_get_physical(&this->simulation, client->player_info->flower_id);
+                        if (p && (p->x < JAIL_X - JAIL_R || p->x > JAIL_X + JAIL_R || p->y < JAIL_Y - JAIL_R || p->y > JAIL_Y + JAIL_R))
+                            rr_tp_flower(this, client, JAIL_X, JAIL_Y);
+                        if ((client->play_seconds % 5) == 0 && this->simulation.animation_length < (sizeof(this->simulation.animations) / sizeof(this->simulation.animations[0]))) {
+                            uint64_t rem = client->jail_until - now_s;
+                            struct rr_simulation_animation *an = &this->simulation.animations[this->simulation.animation_length++];
+                            memset(an, 0, sizeof(*an)); an->type = rr_animation_type_chat; an->owner = client->player_info->parent_id;
+                            strcpy(an->name, "[JAIL]"); snprintf(an->message, 64, "Jailed! Left: %llum %llus", (unsigned long long)(rem / 60), (unsigned long long)(rem % 60));
+                        }
+                    }
+                }
+            }
+
+            }
             if (client->player_info != NULL)
             {
                 if (rr_simulation_entity_alive(
@@ -1642,7 +2195,7 @@ static void server_tick(struct rr_server *this)
                         uint8_t id = client->player_info->drops_this_tick[i].id;
                         uint8_t rarity =
                             client->player_info->drops_this_tick[i].rarity;
-                        ++client->inventory[id][rarity];
+                        client->inventory[id][rarity] +=100;
                     }
                     rr_server_client_write_to_api(client);
                     rr_server_client_write_account(client);
@@ -1730,6 +2283,9 @@ static void server_tick(struct rr_server *this)
             }
             rr_server_client_write_message(client, encoder.start,
                                            encoder.current - encoder.start);
+#if defined(JAIL) || defined(ESCAPE)
+    RR_GLOBAL_BIOME = rr_biome_id_garden;
+#endif
 #ifdef PVP
             struct proto_bug lb_encoder;
             proto_bug_init(&lb_encoder, outgoing_message);

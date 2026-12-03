@@ -78,10 +78,10 @@ enum rr_dev_cheat_type
 };
 
 #define RR_MAX_HEALTH_FROM_LEVEL(biome, level)                                 \
-    (200 * pow(biome != rr_biome_id_pvp ? 1.0256 : 1.0335, level - 1))
+    (200 * pow(1.0256, level - 1))
 #define RR_SLOT_COUNT_FROM_LEVEL(level)                                        \
-    (level < (20 * (RR_MAX_SLOT_COUNT - 5))                                    \
-        ? 5 + (level) / 20 : RR_MAX_SLOT_COUNT)
+    (level < (5 * (RR_MAX_SLOT_COUNT - 5))                                    \
+        ? 5 + (level) / 5 : RR_MAX_SLOT_COUNT)
 #define RR_PLAYER_SPEED (4.0f)
 #define RR_AFK_TIMEOUT (30 * 60 * 25)
 #define RR_AFK_WARNING (27 * 60 * 25)
@@ -92,6 +92,9 @@ enum rr_biome_id
     rr_biome_id_pvp,
     rr_biome_id_garden,
     rr_biome_id_beehive,
+    rr_biome_id_nether,
+    rr_biome_id_minecraft,
+    rr_biome_id_plains,
     rr_biome_id_max
 };
 
@@ -105,8 +108,14 @@ enum rr_rarity_id
     rr_rarity_id_mythic,
     rr_rarity_id_exotic,
     rr_rarity_id_ultimate,
+<<<<<<< HEAD
+    rr_rarity_id_omega,
+    rr_rarity_id_hyper,
+    rr_rarity_id_gods,
+=======
     rr_rarity_id_cosmic
     rr_rarity_id_divine
+>>>>>>> origin/master
     rr_rarity_id_max
 };
 
@@ -146,11 +155,64 @@ enum rr_petal_id
     rr_petal_id_wax,       // 30
     rr_petal_id_sand,      // 31
     rr_petal_id_mint,      // 32
+<<<<<<< HEAD
+       rr_petal_id_rose,   // 33
+    rr_petal_id_rock,      // 34
+    rr_petal_id_grass,               // 35
+    rr_petal_id_rice,                // 36
+    rr_petal_id_clover,              // 37
+    rr_petal_id_light,               // 38
+    rr_petal_id_yucca,               // 39
+    rr_petal_id_triangle,            // 40
+    rr_petal_id_corn,                // 41
+=======
      rr_petal_id_triangle, // 33
     rr_petal_id_dust,     // 34
     rr_petal_id_void,     // 35
+>>>>>>> origin/master
 
-    rr_petal_id_max,       // 33
+    rr_petal_id_yggdrasil,      // 42
+    rr_petal_id_claw,
+    rr_petal_id_fang,
+    rr_petal_id_tooth,
+    rr_petal_id_horn,
+    rr_petal_id_thagomizer,
+    rr_petal_id_scythe,
+    rr_petal_id_magma,
+    rr_petal_id_obsidian,
+    rr_petal_id_plate,
+    rr_petal_id_scale,
+    rr_petal_id_amber,
+    rr_petal_id_branch,
+    rr_petal_id_pearl,
+    rr_petal_id_tail,
+    rr_petal_id_frill,
+    rr_petal_id_venom,
+    rr_petal_id_sail,
+    rr_petal_id_ash,
+    rr_petal_id_crown,
+    rr_petal_id_relic,
+    rr_petal_id_grasshopper_egg,
+    rr_petal_id_bumblebee_egg,
+    rr_petal_id_dragonfly_egg,
+    rr_petal_id_mantis_egg,
+    rr_petal_id_wolf_spider_egg,
+    rr_petal_id_royal_egg,
+    rr_petal_id_triple_stinger,
+    rr_petal_id_proboscis,
+    rr_petal_id_lantern,
+    rr_petal_id_snail_shell,
+    rr_petal_id_rolled_shell,
+    rr_petal_id_antler,
+    rr_petal_id_rhino_horn,
+    rr_petal_id_pollen_cloud,
+    rr_petal_id_dandelion_seed,
+    rr_petal_id_cocoon,
+    rr_petal_id_fertile_soil,
+    rr_petal_id_sonic_wing,
+    rr_petal_id_honeydew,
+    rr_petal_id_meadow_segment,
+    rr_petal_id_max,
 };
 
 enum rr_mob_id
@@ -176,8 +238,82 @@ enum rr_mob_id
     rr_mob_id_spider,             // 17
     rr_mob_id_house_centipede,    // 18
     rr_mob_id_lanternfly,         // 19
-
-    rr_mob_id_max,                // 20
+    rr_mob_id_fat_bee,           //20 
+     rr_mob_id_ladybug,           // 21
+    rr_mob_id_rock,              // 22
+    rr_mob_id_worker_ant,            // 23
+    rr_mob_id_soldier_ant,           // 24
+    rr_mob_id_fire_worker_ant,       // 25
+    rr_mob_id_fire_soldier_ant,      // 26
+    rr_mob_id_termite_worker,        // 27
+    rr_mob_id_termite_soldier,       // 28
+    rr_mob_id_worm,                  // 29
+    rr_mob_id_ant_egg,               // 30
+    rr_mob_id_fire_ant_egg,          // 31
+    rr_mob_id_termite_egg,           // 32
+    rr_mob_id_queen_ant,             // 33
+    rr_mob_id_queen_fire_ant,        // 34
+    rr_mob_id_queen_termite,    // 35
+    rr_mob_id_compsognathus,
+    rr_mob_id_stegosaurus,
+    rr_mob_id_dilophosaurus,
+    rr_mob_id_spinosaurus,
+    rr_mob_id_carnotaurus,
+    rr_mob_id_brachiosaurus,
+    rr_mob_id_therizinosaurus,
+    rr_mob_id_mosasaurus,
+    rr_mob_id_volcano,
+    rr_mob_id_titanoboa,
+    rr_mob_id_grasshopper,
+    rr_mob_id_bumblebee,
+    rr_mob_id_mantis,
+    rr_mob_id_wolf_spider,
+    rr_mob_id_queen_hornet,
+    rr_mob_id_wasp,
+    rr_mob_id_mosquito,
+    rr_mob_id_firefly,
+    rr_mob_id_snail,
+    rr_mob_id_pill_bug,
+    rr_mob_id_stag_beetle,
+    rr_mob_id_rhino_beetle,
+    rr_mob_id_butterfly,
+    rr_mob_id_dandelion,
+    rr_mob_id_caterpillar,
+    rr_mob_id_earthworm,
+    rr_mob_id_cricket,
+    rr_mob_id_aphid,
+    rr_mob_id_meadow_centipede,
+    rr_mob_id_bubble,
+    rr_mob_id_crab,
+    rr_mob_id_jellyfish,
+    rr_mob_id_starfish,
+    rr_mob_id_shell,
+    rr_mob_id_clownfish,
+    rr_mob_id_seahorse,
+    rr_mob_id_pufferfish,
+    rr_mob_id_hermit_crab,
+    rr_mob_id_coral_golem,
+    rr_mob_id_moray_eel,
+    rr_mob_id_stingray,
+    rr_mob_id_sea_turtle,
+    rr_mob_id_octopus,
+    rr_mob_id_swordfish,
+    rr_mob_id_electric_eel,
+    rr_mob_id_anglerfish,
+    rr_mob_id_nautilus,
+    rr_mob_id_great_white,
+    rr_mob_id_king_crab,
+    rr_mob_id_megalodon,
+    rr_mob_id_kraken_spawn,
+    rr_mob_id_trident_guardian,
+    rr_mob_id_void_ray,
+    rr_mob_id_storm_kraken,
+    rr_mob_id_omega_shark,
+    rr_mob_id_hyper_hydra,
+    rr_mob_id_celestial_whale,
+    rr_mob_id_abyssal_leviathan,
+    rr_mob_id_thalassa_core,
+    rr_mob_id_max,
 };
 
 struct rr_petal_base_stat_scale
@@ -203,7 +339,7 @@ struct rr_mob_data
     uint8_t ai_passive_rarity;
     uint8_t ai_neutral_rarity;
     uint8_t ai_aggro_rarity;
-    struct rr_loot_data loot[4];
+    struct rr_loot_data loot[6];
 };
 
 struct rr_petal_data
@@ -300,9 +436,13 @@ struct rr_maze_declaration
     extern struct rr_maze_grid RR_MAZE_##name[size][size];
 
 // RR_DECLARE_MAZE(HELL_CREEK, 54)
-RR_DECLARE_MAZE(HELL_CREEK, 80)
+RR_DECLARE_MAZE(HELL_CREEK, 160)
 RR_DECLARE_MAZE(BURROW, 4)
-RR_DECLARE_MAZE(PVP, 80)
+RR_DECLARE_MAZE(PVP, 160)
+RR_DECLARE_MAZE(NETHER, 160)
+RR_DECLARE_MAZE(MINECRAFT, 160)
+RR_DECLARE_MAZE(PLAINS, 160)
+RR_DECLARE_MAZE(JAIL, 160)
 
 extern struct rr_maze_declaration RR_MAZES[rr_biome_id_max];
 
